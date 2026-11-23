@@ -1220,21 +1220,31 @@ export function pickerField(label, picker) {
 
 // Splitting a transaction across categories (a supermarket receipt: food and household): parts, each
 // a category and an amount, that add up to the transaction's amount. While it's split, the
-// categories picker (`catField`) is hidden. `total()` is the amount typed (positive cents).
-// `value()`: null when not split, { error, focus } when the parts don't work yet, else { parts }
-// with positive amounts. `refresh()` updates what's left after the amount changes.
+// categories picker (`catField`) is hidden. `total()` is the amount typed (positive cents). The
+// first part takes what's left: changing another part's amount, adding or removing one, or changing
+// the amount recalculates it, so there's no maths to do. `value()`: null when not split,
+// { error, focus } when the parts don't work yet, else { parts } with positive amounts. `refresh()` recalculates the first part after the amount changes.
 export function splitEditor(initial, { total, currency, cats, catField }) {
   let parts = initial ? initial.map((p) => ({ categoryId: p.categoryId ?? '', amount: Math.abs(p.amount) })) : null;
   const wrap = h('div', { class: 'fin-split' });
   const note = h('p', { class: 'fin-split-note', 'aria-live': 'polite' });
   const headId = `split-${newId().slice(0, 8)}`;
   const left = () => total() - parts.reduce((sum, p) => sum + p.amount, 0);
+  let amounts = [];
   const status = () => {
     if (!parts) return;
     const l = left();
     note.className = `fin-split-note ${l === 0 ? 'fin-split-ok' : 'fin-split-off'}`;
     note.textContent = l === 0 ? 'The parts add up to the amount.'
       : l > 0 ? `${money(l, currency)} left to put in a part.` : `The parts are ${money(-l, currency)} more than the amount.`;
+  };
+  // The first part gets the amount less the others (never below zero: then the note says it's over).
+  const rebalance = () => {
+    if (!parts) return;
+    const rest = parts.slice(1).reduce((sum, p) => sum + p.amount, 0);
+    parts[0].amount = Math.max(0, total() - rest);
+    if (amounts[0]) amounts[0].value = parts[0].amount ? String(parts[0].amount / 100) : '';
+    status();
   };
   const paint = (focus) => {
     if (!parts) {
@@ -1251,7 +1261,7 @@ export function splitEditor(initial, { total, currency, cats, catField }) {
       return;
     }
     catField.hidden = true;
-    const amounts = [];
+    amounts = [];
     const rows = parts.map((p, i) => {
       const cat = select([['', 'No category'], ...catOptions()], p.categoryId, { 'aria-label': `Category of part ${i + 1}` });
       cat.addEventListener('change', () => { p.categoryId = cat.value; });
@@ -1259,17 +1269,17 @@ export function splitEditor(initial, { total, currency, cats, catField }) {
         type: 'number', step: '0.01', min: '0.01', inputmode: 'decimal', value: p.amount ? String(p.amount / 100) : '',
         'aria-label': `Amount of part ${i + 1} (${currency})`,
       });
-      amt.addEventListener('input', () => { p.amount = amt.value === '' ? 0 : toMinor(amt.value); status(); });
+      amt.addEventListener('input', () => { p.amount = amt.value === '' ? 0 : toMinor(amt.value); if (i) rebalance(); else status(); });
       amounts.push(amt);
       return h('li', { class: 'fin-split-row' }, cat, amt,
-        parts.length > 2 ? iconButton('trash', `Remove part ${i + 1}`, () => { parts.splice(i, 1); paint(Math.min(i, parts.length - 1)); }) : h('span'));
+        parts.length > 2 ? iconButton('trash', `Remove part ${i + 1}`, () => { parts.splice(i, 1); paint(Math.min(i, parts.length - 1)); rebalance(); }) : h('span'));
     });
     wrap.replaceChildren(
       h('span', { class: 'fin-field-label', id: headId }, `Split across categories (${currency})`),
       h('ul', { class: 'fin-split-list', 'aria-labelledby': headId }, rows),
       note,
       h('div', { class: 'fin-actions' },
-        button('Add a part', () => { parts.push({ categoryId: '', amount: Math.max(0, left()) }); paint(parts.length - 1); }, 'secondary fin-btn-sm'),
+        button('Add a part', () => { parts.push({ categoryId: '', amount: 0 }); paint(parts.length - 1); rebalance(); }, 'secondary fin-btn-sm'),
         button('Don’t split', () => { parts = null; paint('start'); }, 'secondary fin-btn-sm')));
     status();
     if (typeof focus === 'number') (amounts[focus]?.value ? amounts[focus] : rows[focus]?.querySelector('select'))?.focus();
@@ -1277,7 +1287,7 @@ export function splitEditor(initial, { total, currency, cats, catField }) {
   paint();
   return {
     el: wrap,
-    refresh: status,
+    refresh: rebalance,
     value: () => {
       if (!parts) return null;
       const bad = parts.findIndex((p) => !(p.amount > 0));
