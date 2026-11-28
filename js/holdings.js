@@ -362,8 +362,21 @@ export function lotsPanel(x) {
   const price = input({ type: 'number', step: 'any', min: '0', required: true, inputmode: 'decimal' });
   const fees = input({ type: 'number', step: 'any', min: '0', inputmode: 'decimal', value: '0' });
   return h('div', { class: 'fin-tx-form', 'aria-label': `Buys and sells of ${x.symbol}` },
+    h('form', {
+      class: 'fin-mb',
+      onsubmit: (e) => {
+        e.preventDefault();
+        state.lots.push({ id: newId(), holdingId: x.id, date: date.value, kind: kind.value, quantity: Number(units.value), price: Number(price.value), fees: Number(fees.value) || 0 });
+        recalcHolding(x);
+        persist(); render(`lot-date-${x.id}`); say(`Added. ${x.symbol} now has ${x.quantity} units.`);
+      },
+    },
+      h('div', { class: 'fin-grid' },
+        field('Buy or sell', kind), field('Date', date), field('Units', units),
+        field(`Price per unit (${x.currency})`, price), field(`Fees (${x.currency})`, fees)),
+      h('button', { type: 'submit', class: 'fin-btn btn-primary fin-btn-sm' }, `Add to ${x.symbol}`)),
     own.length === 0
-      ? h('p', { class: 'fin-hint fin-mb' }, `No buys or sells for ${x.symbol} yet. Add them here, or import an FT.com export in Settings. Once it has lots, its units come from them.`)
+      ? h('p', { class: 'fin-hint fin-mb' }, `No buys or sells for ${x.symbol} yet. Add them above, or import an FT.com export in Settings. Once it has lots, its units come from them.`)
       : h('div', { class: 'fin-scroll fin-mb' }, h('table', { class: 'fin-table fin-lots' },
         h('caption', { class: 'fin-sr' }, `Buys and sells of ${x.symbol}`),
         h('thead', {}, h('tr', {}, ['Date', '', 'Units', 'Price', 'Fees', 'Total', 'Gain'].map((t, i) => h('th', { scope: 'col', class: i > 1 ? 'fin-r' : null }, t)),
@@ -383,19 +396,7 @@ export function lotsPanel(x) {
               recalcHolding(state.holdings.find((y) => y.id === x.id));
             });
           }, { danger: true })))))))),
-    own.length > 0 && h('p', { class: 'fin-hint fin-mb' }, 'Gain: a buy’s units at today’s price; a sell against the average cost of the units then.'),
-    h('form', {
-      onsubmit: (e) => {
-        e.preventDefault();
-        state.lots.push({ id: newId(), holdingId: x.id, date: date.value, kind: kind.value, quantity: Number(units.value), price: Number(price.value), fees: Number(fees.value) || 0 });
-        recalcHolding(x);
-        persist(); render(`lot-date-${x.id}`); say(`Added. ${x.symbol} now has ${x.quantity} units.`);
-      },
-    },
-      h('div', { class: 'fin-grid' },
-        field('Buy or sell', kind), field('Date', date), field('Units', units),
-        field(`Price per unit (${x.currency})`, price), field(`Fees (${x.currency})`, fees)),
-      h('button', { type: 'submit', class: 'fin-btn btn-primary fin-btn-sm' }, `Add to ${x.symbol}`)));
+    own.length > 0 && h('p', { class: 'fin-hint fin-mb' }, 'Gain: a buy’s units at today’s price; a sell against the average cost of the units then.'));
 }
 
 export function holdingsSection(account) {
