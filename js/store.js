@@ -65,13 +65,13 @@ const TABLES = {
       id: x.id, account_id: x.accountId, symbol: x.symbol, mic: x.mic ?? null, exchange: x.exchange ?? null,
       name: x.name ?? null, currency: x.currency, quantity: x.quantity, price: x.price ?? null,
       price_at: x.priceAt ?? null, manual: Boolean(x.manual), price_error: x.priceError ?? null, source: x.source ?? null,
-      price_history: x.priceHistory ?? null, price_date: x.priceDate ?? null, google_ticker: x.googleTicker || null, coin_id: x.coinId ?? null,
+      price_history: x.priceHistory ?? null, price_date: x.priceDate ?? null, google_ticker: x.googleTicker || null, coin_id: x.coinId ?? null, prev_close: x.prevClose ?? null,
     }),
     from: (r) => ({
       id: r.id, accountId: r.account_id, symbol: r.symbol, mic: r.mic, exchange: r.exchange, name: r.name,
       currency: r.currency, quantity: r.quantity, price: r.price, priceAt: r.price_at, manual: r.manual,
       priceError: r.price_error ?? undefined, source: r.source, priceHistory: r.price_history ?? undefined, priceDate: r.price_date ?? undefined,
-      googleTicker: r.google_ticker ?? undefined, coinId: r.coin_id ?? undefined,
+      googleTicker: r.google_ticker ?? undefined, coinId: r.coin_id ?? undefined, prevClose: r.prev_close ?? undefined,
     }),
   },
   schedules: {

@@ -207,6 +207,8 @@ alter table holdings add column if not exists price_date date;
 alter table holdings add column if not exists google_ticker text;
 -- Crypto (mic 'CRYPTO'): the coin's CoinGecko id ("bitcoin"), which prices it; the symbol is its ticker.
 alter table holdings add column if not exists coin_id text;
+-- The previous close (crypto: the price 24 hours before), for the day's gain.
+alter table holdings add column if not exists prev_close double precision;
 -- Backups: when one was last downloaded, and how many days between reminders (0 = none).
 -- Credit cards: the credit limit (cents, in the account's currency), to show what's left.
 alter table accounts add column if not exists credit_limit bigint;

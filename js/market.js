@@ -84,7 +84,7 @@ export async function fetchQuoteAV(symbol, mic, apiKey) {
   const quote = data['Global Quote'];
   const price = Number(quote?.['05. price']);
   if (!price) throw new Error(`Alpha Vantage has no price for ${ticker}`);
-  return { price, date: quote['07. latest trading day'] || null };
+  return { price, date: quote['07. latest trading day'] || null, prevClose: Number(quote['08. previous close']) || null };
 }
 
 // Weekly closing prices for a listing, { 'YYYY-MM-DD': price }, as far back as the provider goes:
@@ -113,7 +113,10 @@ export async function fetchQuote(symbol, apiKey, mic) {
   const res = await fetch(`${QUOTE}?symbol=${encodeURIComponent(symbol)}${micParam}&apikey=${encodeURIComponent(apiKey)}`);
   const data = await res.json();
   if (data.status === 'error' || !data.close) throw new Error(data.message || `No quote for ${symbol}`);
-  return { name: data.name, currency: data.currency, price: Number(data.close), date: data.datetime?.slice(0, 10) || null };
+  return {
+    name: data.name, currency: data.currency, price: Number(data.close), date: data.datetime?.slice(0, 10) || null,
+    prevClose: Number(data.previous_close) || null,
+  };
 }
 
 // Google Finance, alongside the providers above: GOOGLEFINANCE() in a spreadsheet of the user's
@@ -151,20 +154,22 @@ export async function fetchQuoteGoogle(symbol, mic, currency, evaluate, own) {
   const candidates = googleTickers(symbol, mic, own);
   const rows = await evaluate(candidates.map(({ ticker }) => {
     const t = JSON.stringify(ticker);
-    return [`=GOOGLEFINANCE(${t},"price")`, `=GOOGLEFINANCE(${t},"currency")`, `=TEXT(GOOGLEFINANCE(${t},"tradetime"),"yyyy-mm-dd")`];
+    return [`=GOOGLEFINANCE(${t},"price")`, `=GOOGLEFINANCE(${t},"currency")`, `=TEXT(GOOGLEFINANCE(${t},"tradetime"),"yyyy-mm-dd")`,
+      `=GOOGLEFINANCE(${t},"closeyest")`];
   }));
-  const quotes = rows.map(([price, cur, date], i) => {
+  const quotes = rows.map(([price, cur, date, prev], i) => {
     const pence = cur === 'GBX';
     return {
       ...candidates[i],
       price: pence ? Number(price) / 100 : Number(price),
+      prevClose: Number(prev) > 0 ? (pence ? Number(prev) / 100 : Number(prev)) : null,
       currency: pence ? 'GBP' : (/^[A-Z]{3}$/.test(cur) ? cur : undefined),
       date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null,
     };
   });
   const q = quotes.find((x) => x.price > 0 && (x.home || (currency && x.currency === currency)));
   if (!q) throw new Error(`Google Finance has no price for ${candidates[0].ticker}`);
-  return { price: q.price, currency: q.currency, date: q.date, ticker: q.ticker };
+  return { price: q.price, prevClose: q.prevClose, currency: q.currency, date: q.date, ticker: q.ticker };
 }
 
 // Funds (named by ISIN) come from EODHD, through the database's fund_data function (schema.sql),
@@ -181,12 +186,13 @@ export async function fundSearch(isin, call) {
   return { symbol: isin, name: f.Name, exchange: 'Funds (EODHD)', mic: FUND_MIC, type: f.Type || 'Fund', country: f.Country || isin.slice(0, 2), currency: f.Currency || 'EUR', currencyGuessed: !f.Currency };
 }
 
-// The latest price (NAV) from the last two weeks: { price }.
+// The latest price (NAV) from the last two weeks, and the one before it: { price, date, prevClose }.
 export async function fundQuote(isin, call) {
   const rows = await call({ p_isin: isin, p_kind: 'prices' });
-  const last = (Array.isArray(rows) ? rows : []).filter((r) => Number(r.close) > 0).at(-1);
+  const valid = (Array.isArray(rows) ? rows : []).filter((r) => Number(r.close) > 0);
+  const last = valid.at(-1);
   if (!last) throw new Error(`EODHD has no recent price for ${isin}`);
-  return { price: Number(last.close), date: last.date || null };
+  return { price: Number(last.close), date: last.date || null, prevClose: valid.length > 1 ? Number(valid.at(-2).close) : null };
 }
 
 // Daily prices ([{ date, close }]) as weekly ones (the last of each week), { 'YYYY-MM-DD': price }.
@@ -231,13 +237,15 @@ export async function cryptoSearch(query, signal) {
   }));
 }
 
-// Today's prices for several coins at once: { coinId → { price, date } } in `currency`; a coin
-// CoinGecko doesn't price is left out.
+// Today's prices for several coins at once: { coinId → { price, date, prevClose } } in `currency`;
+// a coin CoinGecko doesn't price is left out. `prevClose` is the price 24 hours before (crypto
+// trades all day, so there is no close).
 export async function cryptoQuotes(coinIds, currency) {
   const cur = currency.toLowerCase();
-  const data = await geckoJson(`${COINGECKO}/simple/price?ids=${encodeURIComponent(coinIds.join(','))}&vs_currencies=${cur}&include_last_updated_at=true`);
+  const data = await geckoJson(`${COINGECKO}/simple/price?ids=${encodeURIComponent(coinIds.join(','))}&vs_currencies=${cur}&include_last_updated_at=true&include_24hr_change=true`);
   return Object.fromEntries(Object.entries(data).filter(([, v]) => v[cur] > 0).map(([id, v]) => [id, {
     price: v[cur], date: v.last_updated_at ? new Date(v.last_updated_at * 1000).toISOString().slice(0, 10) : null,
+    prevClose: Number.isFinite(v[`${cur}_24h_change`]) ? v[cur] / (1 + v[`${cur}_24h_change`] / 100) : null,
   }]));
 }
 

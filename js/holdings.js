@@ -7,7 +7,7 @@ import { driveOn } from './backups.js';
 import { byName, loadHistory, priceStatus, priceUpdatedAt, refreshPrices, refreshingPrices, render, setView, state, undoable, view } from './app.js';
 import { priceCell, symbolPicker } from './entry.js';
 import {
-  button, dialog, field, h, hideAmounts, icon, iconButton, input, isPhone, latestRate, money, num, say, select,
+  button, dialog, field, h, hideAmounts, icon, iconButton, input, isPhone, latestRate, money, num, readPref, say, select, writePref,
   fullDate, shortDate, shownQty, signed, tone,
 } from './ui.js';
 
@@ -68,9 +68,9 @@ export function openHoldingDialog(x) {
       });
       if (x.mic === CRYPTO_MIC && coinId) x.coinId = coinId; else delete x.coinId;
       if (price.value !== '' && Number(price.value) !== x.price) {
-        Object.assign(x, { price: Number(price.value), priceAt: new Date().toISOString(), priceDate: undefined });
+        Object.assign(x, { price: Number(price.value), prevClose: null, priceAt: new Date().toISOString(), priceDate: undefined });
       }
-      if (listingChanged) delete x.priceError;
+      if (listingChanged) { delete x.priceError; x.prevClose = null; }
       if (account.value !== view.id) setView({ name: 'account', id: account.value });
       persist(); close();
       say(`Saved ${x.symbol}.`);
@@ -98,6 +98,14 @@ export function openHoldingDialog(x) {
 // ── lots: a holding's buys and sells ─────────────────────────────────────────
 
 export let openLotsId = null;
+
+// The Gain column shows the total gain (value less cost) or today's: the units times the change
+// since the previous close (crypto: the last 24 hours). Kept per browser.
+let gainView = readPref('fin-gain-view', 'total') === 'today' ? 'today' : 'total';
+function dayGain(x) {
+  if (x.manual || x.price == null || !(x.prevClose > 0)) return null;
+  return { gain: Math.round(x.quantity * (x.price - x.prevClose) * 100), pct: (x.price / x.prevClose - 1) * 100 };
+}
 export let openChartId = null; // the holding whose charts are open
 
 // A holding's price over time, and the gain or loss on the units held (needs its buys and sells).
@@ -435,9 +443,14 @@ export function holdingsSection(account) {
   return h('section', { class: 'fin-card', 'aria-labelledby': 'hold-h' },
     h('div', { class: 'fin-card-head' },
       h('h3', { id: 'hold-h', class: 'fin-label' }, 'Holdings ', h('span', { class: 'fin-count' }, String(list.length))),
-      live && h('div', { class: 'fin-head-actions' },
-        list.some((x) => !x.manual && x.priceAt) && h('p', { class: 'fin-hint fin-hint-info' }, icon('info'), h('span', {}, 'Prices aren’t live; each shows the day it’s from.')),
-        button(refreshingPrices() ? 'Refreshing prices…' : 'Refresh prices', () => refreshPrices(list.filter((x) => !x.manual)), 'secondary',
+      list.length > 0 && h('div', { class: 'fin-head-actions' },
+        h('div', { class: 'fin-tabs fin-tabs-sm', role: 'group', 'aria-label': 'Gain shown' },
+          [['total', 'Total gain'], ['today', 'Today']].map(([k, label]) => h('button', {
+            type: 'button', class: 'fin-tab', 'aria-pressed': String(gainView === k), 'data-key': `gain-view-${k}`,
+            onclick: () => { gainView = k; writePref('fin-gain-view', k); render(`gain-view-${k}`); },
+          }, label))),
+        live && list.some((x) => !x.manual && x.priceAt) && h('p', { class: 'fin-hint fin-hint-info' }, icon('info'), h('span', {}, 'Prices aren’t live; each shows the day it’s from.')),
+        live && button(refreshingPrices() ? 'Refreshing prices…' : 'Refresh prices', () => refreshPrices(list.filter((x) => !x.manual)), 'secondary',
           { 'data-key': 'refresh-prices', disabled: refreshingPrices(), 'aria-busy': String(refreshingPrices()) }))),
     list.some((x) => !x.manual && alphaVantageCovers(x.mic)) && !state.settings.avApiKey && !driveOn() && h('p', { class: 'fin-notice fin-notice-in' },
       'Non-US listings are priced through Alpha Vantage. Add its free API key in Settings.'),
@@ -451,13 +464,14 @@ export function holdingsSection(account) {
       : h('div', { class: 'fin-scroll' }, h('table', { class: 'fin-table fin-holdings' },
         h('caption', { class: 'fin-sr' }, 'Holdings'),
         h('thead', {}, h('tr', {},
-          ['Symbol', 'Name', 'Exchange', 'Currency', 'Units', 'Price', 'Value', 'Cost', 'Gain'].map((t, i) => h('th', { scope: 'col', class: i > 3 ? 'fin-r' : null }, t)),
+          ['Symbol', 'Name', 'Exchange', 'Currency', 'Units', 'Price', 'Value', 'Cost', gainView === 'today' ? 'Today' : 'Gain'].map((t, i) => h('th', { scope: 'col', class: i > 3 ? 'fin-r' : null }, t)),
           h('th', { scope: 'col' }, h('span', { class: 'fin-sr' }, 'Actions')))),
         h('tbody', {}, list.flatMap((x) => {
           const v = holdingValue(x);
           const own = lotsOfHolding(x.id);
           const sum = own.length ? lotSummary(own) : null;
-          const gain = sum && v != null ? v - sum.cost : null;
+          const total = sum && v != null ? { gain: v - sum.cost, pct: sum.cost > 0 ? ((v - sum.cost) / sum.cost) * 100 : null } : null;
+          const { gain = null, pct = null } = (gainView === 'today' ? dayGain(x) : total) ?? {};
           const open = openLotsId === x.id;
           const charted = openChartId === x.id;
           // In another currency than the account's: its value there too, as the account's total counts it.
@@ -483,8 +497,9 @@ export function holdingsSection(account) {
               inAccount != null && h('span', { class: 'fin-sub' }, `≈ ${money(inAccount, account.currency)}`)),
             h('td', { class: 'fin-r fin-num fin-muted h-cost' }, label('cost'), sum ? money(sum.cost, x.currency) : '—',
               sum?.avgPrice != null && h('span', { class: 'fin-sub' }, `avg ${money(Math.round(sum.avgPrice * 100), x.currency)}`)),
-            h('td', { class: `fin-r fin-num h-gain ${gain == null ? '' : tone(gain)}` }, gain == null ? '—' : signed(gain, x.currency),
-              gain != null && sum.cost > 0 && h('span', { class: 'fin-sub' }, `${gain >= 0 ? '+' : ''}${num((gain / sum.cost) * 100)}%`)),
+            h('td', { class: `fin-r fin-num h-gain ${gain == null ? '' : tone(gain)}` }, gainView === 'today' && label('today'),
+              gain == null ? '—' : signed(gain, x.currency),
+              pct != null && h('span', { class: 'fin-sub' }, `${pct >= 0 ? '+' : ''}${num(pct)}%`)),
             h('td', { class: 'fin-r h-act' }, h('div', { class: 'fin-row-actions fin-row-actions--keep' },
               iconButton('edit', `Edit ${x.symbol}`, () => openHoldingDialog(x), { 'data-key': `hold-edit-${x.id}` }),
               button('Chart', () => { openChartId = charted ? null : x.id; render(`chart-${x.id}`); },

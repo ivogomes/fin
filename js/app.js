@@ -212,7 +212,10 @@ async function googleQuote(x) {
   const q = await fetchQuoteGoogle(x.symbol, x.mic, x.currency, evaluateInSheet, x.googleTicker);
   if (!q.currency || !x.currency || q.currency === x.currency) return q;
   const [from, to] = await Promise.all([fetchRate(q.currency), fetchRate(x.currency)]);
-  return { ...q, price: (q.price * from) / to, currency: x.currency, ticker: `${q.ticker}, from ${q.currency}` };
+  return {
+    ...q, price: (q.price * from) / to, prevClose: q.prevClose == null ? null : (q.prevClose * from) / to,
+    currency: x.currency, ticker: `${q.ticker}, from ${q.currency}`,
+  };
 }
 
 export async function refreshPrices(only, { quiet = false } = {}) {
@@ -235,7 +238,7 @@ export async function refreshPrices(only, { quiet = false } = {}) {
         if (!x.coinId) throw new Error('Not linked to a coin: Edit it and find the coin again');
         const q = (await cryptoPrices.get(x.currency))[x.coinId];
         if (!q) throw new Error(`CoinGecko has no ${x.currency} price for ${x.coinId}`);
-        Object.assign(x, { price: q.price, source: 'CoinGecko', priceAt: new Date().toISOString(), priceDate: q.date });
+        Object.assign(x, { price: q.price, prevClose: q.prevClose, source: 'CoinGecko', priceAt: new Date().toISOString(), priceDate: q.date });
         delete x.priceError;
         priceUpdatedAt.set(x.id, Date.now());
         mark(x, null);
@@ -260,7 +263,7 @@ export async function refreshPrices(only, { quiet = false } = {}) {
       const q = useGoogle ? google.value : main.value;
       const source = useGoogle ? `Google Finance (${google.value.ticker})` : fund ? 'EODHD' : viaAV ? 'Alpha Vantage' : 'Twelve Data';
       Object.assign(x, {
-        price: q.price, name: x.name ?? q.name, currency: q.currency ?? x.currency,
+        price: q.price, prevClose: q.prevClose ?? null, name: x.name ?? q.name, currency: q.currency ?? x.currency,
         source, priceAt: new Date().toISOString(), priceDate: q.date,
       });
       delete x.priceError;

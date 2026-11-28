@@ -544,7 +544,7 @@ export function priceCell(x) {
   priceIn.addEventListener('change', () => {
     const value = Number(priceIn.value);
     if (!(value >= 0) || priceIn.value === '') return;
-    Object.assign(x, { price: value, manual: true, priceAt: new Date().toISOString() });
+    Object.assign(x, { price: value, prevClose: null, manual: true, priceAt: new Date().toISOString() });
     delete x.priceError;
     persist(); render(); say(`Price of ${x.symbol} set to ${money(Math.round(value * 100), x.currency)}.`);
   });
