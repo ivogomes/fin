@@ -3,7 +3,7 @@
 import { rpc, selectAll } from './cloud.js';
 import { today } from './market.js';
 import {
-  ACCOUNT_TYPES, ACCOUNT_TYPE_LABELS, DIVIDENDS, PERIODS, REFUNDS_UNMATCHED, afterTax,
+  ACCOUNT_TYPES, ACCOUNT_TYPE_LABELS, DIVIDENDS, PERIODS, REFUNDS_UNMATCHED, afterTax, cashflowFlows, previousPeriod, runningSpending,
   completeMonths, convert, historyPoints, holdingValue, insightsFrom, investedHistory, isLocked, lotFlows,
   lotSummary, netWorthHistory, paidInBetween, periodRange, pprDeduction, projectValue, returnSummary,
 } from './model.js';
@@ -29,16 +29,6 @@ export let insightsPeriod = readPref('finance:period', { preset: 'this-month' })
 let netWorthAll = readPref('finance:nw-all', false);
 export const compactEUR = (minor) => (hideAmounts ? '•••'
   : new Intl.NumberFormat(numLocale(), { style: 'currency', currency: 'EUR', notation: 'compact', maximumFractionDigits: 1 }).format(minor / 100));
-
-export function bucketLabel(key, unit, multiYear) {
-  if (unit === 'year') return key;
-  if (unit === 'month') {
-    return new Date(`${key}-01T00:00:00`).toLocaleDateString(undefined, multiYear ? { month: 'short', year: '2-digit' } : { month: 'short' });
-  }
-  return new Date(`${key}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-}
-export const bucketTitle = (key, unit) =>
-  unit === 'week' ? `Week of ${shortDate(key)}` : unit === 'month' ? monthLabel(key) : unit === 'year' ? key : shortDate(key);
 
 // Period picker: presets plus a custom range. Remembered on this device.
 export function periodControls(range) {
@@ -66,27 +56,51 @@ export function periodControls(range) {
     h('p', { class: 'fin-period-range' }, `${shortDate(range.from)} – ${shortDate(range.to)}`));
 }
 
-// Income and spending per bucket as paired columns. One y-axis from 0; a readout above the plot
-// shows the hovered or focused bucket, and the same numbers are in the table below the chart.
-export function incomeSpendChart(r) {
+// A period's name: "December 2026" for a whole month, "2026" for a whole year, else its dates.
+function periodName({ from, to }) {
+  const monthEnd = (d) => new Date(Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)), 0)).toISOString().slice(0, 10);
+  if (from.endsWith('-01') && to === monthEnd(to)) {
+    if (from.slice(0, 7) === to.slice(0, 7)) return monthLabel(from.slice(0, 7));
+    if (from.endsWith('-01-01') && to.endsWith('-12-31') && from.slice(0, 4) === to.slice(0, 4)) return from.slice(0, 4);
+  }
+  return `${fullDate(from)} – ${fullDate(to)}`;
+}
+
+// Spending against the period before: the running total of spending day by day through the period
+// (up to today), over the same for the period before, lined up by day (the 6th against the 6th).
+// Above the plot, spending so far and the difference with the period before by the same day. Hover
+// or touch the plot to read both on a day.
+export function spendingCompareChart(r, p, range, prevRange) {
   const NS = 'http://www.w3.org/2000/svg';
   const el = (tag, attrs = {}) => {
     const n = document.createElementNS(NS, tag);
     for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
     return n;
   };
-  // On a phone, drawn for its narrow width (so it fits without scrolling), with fewer date labels.
+  const day = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  const daysIn = ({ from, to }) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 864e5) + 1;
+  const end = range.to > today() ? today() : range.to;
+  const cur = end < range.from ? [] : runningSpending(r.daily, range.from, end);
+  const prev = runningSpending(p.daily, prevRange.from, prevRange.to);
+  const len = Math.max(daysIn(range), prev.length, 2);
+  // The period before, by the same day as this one has got to.
+  const sameDay = cur.length ? prev[Math.min(cur.length, prev.length) - 1] ?? 0 : 0;
+  const now = cur.length ? cur[cur.length - 1] : 0;
+  const partial = cur.length < daysIn(range);
+  const diff = now - sameDay;
+
   const narrow = isPhone();
-  const W = narrow ? 380 : 760; const H = 230; const L = 52; const R = 8; const T = 10; const B = 26;
+  const W = narrow ? 380 : 760; const H = 230; const L = 52; const R = 12; const T = 10; const B = 26;
   const plotW = W - L - R; const plotH = H - T - B;
-  const series = r.series;
-  const top = Math.max(1, ...series.map((b) => Math.max(b.income, b.expenses)));
-  // A clean top tick: 1, 2, 2.5 or 5 times a power of ten.
+  const top = Math.max(1, ...cur, ...prev);
   const mag = 10 ** Math.floor(Math.log10(top));
   const niceTop = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((v) => v >= top);
+  const x = (i) => L + (i / (len - 1)) * plotW;
   const y = (v) => T + plotH - (Math.max(0, v) / niceTop) * plotH;
-  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'fin-chart', role: 'group', 'aria-label': `Income and spending by ${r.unit}` });
-
+  const svg = el('svg', {
+    viewBox: `0 0 ${W} ${H}`, class: 'fin-chart fin-compare', role: 'img',
+    'aria-label': `Spending so far ${money(now, 'EUR')}, against ${money(sameDay, 'EUR')} by the same day of ${periodName(prevRange)}`,
+  });
   for (let i = 0; i <= 4; i += 1) {
     const v = (niceTop / 4) * i;
     svg.append(el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: i ? 'fin-grid-line' : 'fin-axis-line' }));
@@ -94,88 +108,60 @@ export function incomeSpendChart(r) {
     label.textContent = compactEUR(v);
     svg.append(label);
   }
-
-  const slot = plotW / series.length;
-  const barW = Math.max(2, Math.min(24, (slot - 8) / 2 - 1));
-  const every = Math.ceil(series.length / (narrow ? 6 : 12)); // at most ~12 x labels (6 on a phone)
-  const chartWrap = h('div', { class: 'fin-chart-wrap' }, svg);
-  const tip = chartTip(chartWrap, svg);
-  const multiYear = r.from.slice(0, 4) !== r.to.slice(0, 4);
-  const readout = h('p', { class: 'fin-readout', 'aria-live': 'polite' });
-  const showTotal = () => {
-    readout.replaceChildren(h('span', { class: 'fin-muted' }, 'Hover or focus a column for its numbers.'));
-  };
-  const bar = (x, v, cls) => {
-    const y0 = T + plotH;
-    const yv = y(v);
-    const hgt = y0 - yv;
-    if (hgt < 0.5) return null;
-    const rr = Math.min(4, barW / 2, hgt);
-    // Rounded at the data end, square on the baseline.
-    return el('path', { class: cls, d: `M${x},${y0}V${yv + rr}Q${x},${yv} ${x + rr},${yv}H${x + barW - rr}Q${x + barW},${yv} ${x + barW},${yv + rr}V${y0}Z` });
-  };
-
-  series.forEach((b, i) => {
-    const cx = L + slot * i + slot / 2;
-    const g = el('g', { class: 'fin-col' });
-    const hit = el('rect', {
-      x: L + slot * i, y: T, width: slot, height: plotH, class: 'fin-hit', tabindex: '0',
-      'aria-label': `${bucketTitle(b.key, r.unit)}: income ${money(b.income, 'EUR')}, spending ${money(b.expenses, 'EUR')}`,
-    });
-    g.append(hit);
-    const inBar = bar(cx - barW - 1, b.income, 'fin-mark-in');
-    const outBar = bar(cx + 1, b.expenses, 'fin-mark-out');
-    if (inBar) g.append(inBar);
-    if (outBar) g.append(outBar);
-    const info = () => [
-      h('strong', {}, bucketTitle(b.key, r.unit)), ' ',
-      h('span', { class: 'fin-key fin-key-in' }), h('strong', { class: 'fin-num' }, money(b.income, 'EUR')), ' income ',
-      h('span', { class: 'fin-key fin-key-out' }), h('strong', { class: 'fin-num' }, money(b.expenses, 'EUR')), ' spent',
-      h('span', { class: 'fin-muted' }, ` · net ${signed(b.income - b.expenses, 'EUR')}`)];
-    const show = () => {
-      svg.querySelectorAll('.fin-col.is-active').forEach((n) => n.classList.remove('is-active'));
-      g.classList.add('is-active');
-      readout.replaceChildren(...info());
-      tip.show(info(), cx / W, y(Math.max(b.income, b.expenses)) / H);
+  // Dates of this period along the bottom: its first and last day and a few between.
+  const ticks = narrow || len < 10 ? 3 : 5;
+  for (let t = 0; t < ticks; t += 1) {
+    const i = Math.round((t / (ticks - 1)) * (len - 1));
+    const label = el('text', { x: x(i), y: H - 6, class: 'fin-tick', 'text-anchor': t === 0 ? 'start' : t === ticks - 1 ? 'end' : 'middle' });
+    label.textContent = shortDate(day(range.from, i));
+    svg.append(label);
+  }
+  const line = (values) => values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
+  if (prev.length) svg.append(el('path', { d: line(prev), class: 'fin-compare-prev' }));
+  if (cur.length) {
+    svg.append(el('path', { d: line(cur), class: 'fin-compare-cur' }));
+    svg.append(el('circle', { cx: x(cur.length - 1), cy: y(now), r: 4, class: 'fin-compare-end' }));
+  }
+  // Hover: a line down the day, a dot on each period's total that day, both in a tooltip.
+  const wrap = h('div', { class: 'fin-chart-wrap' }, svg);
+  const tip = chartTip(wrap, svg);
+  const guide = el('line', { y1: T, y2: T + plotH, class: 'fin-compare-guide', visibility: 'hidden' });
+  const dotCur = el('circle', { r: 4, class: 'fin-compare-end', visibility: 'hidden' });
+  const dotPrev = el('circle', { r: 3.5, class: 'fin-compare-dot', visibility: 'hidden' });
+  const hit = el('rect', { x: L, y: T, width: plotW, height: plotH, class: 'fin-compare-hit' });
+  svg.append(guide, dotPrev, dotCur, hit);
+  const hide = () => { for (const n of [guide, dotCur, dotPrev]) n.setAttribute('visibility', 'hidden'); tip.hide(); };
+  hit.addEventListener('pointermove', (e) => {
+    const box = svg.getBoundingClientRect();
+    const i = Math.max(0, Math.min(len - 1, Math.round((((e.clientX - box.left) / box.width) * W - L) / plotW * (len - 1))));
+    const at = (n, values, v) => {
+      const on = i < values.length;
+      n.setAttribute('visibility', on ? 'visible' : 'hidden');
+      if (on) { n.setAttribute('cx', x(i)); n.setAttribute('cy', y(values[i])); }
+      return on && v;
     };
-    hit.addEventListener('pointerenter', show);
-    hit.addEventListener('focus', show);
-    hit.addEventListener('blur', () => tip.hide());
-    svg.append(g);
-    if (i % every === 0) {
-      const t = el('text', { x: cx, y: H - 8, class: 'fin-tick', 'text-anchor': 'middle' });
-      t.textContent = bucketLabel(b.key, r.unit, multiYear);
-      svg.append(t);
-    }
+    guide.setAttribute('x1', x(i)); guide.setAttribute('x2', x(i)); guide.setAttribute('visibility', 'visible');
+    const a = at(dotCur, cur, [h('strong', {}, shortDate(day(range.from, i))), ' ', h('span', { class: 'fin-num' }, money(cur[i], 'EUR'))]);
+    const b = at(dotPrev, prev, [h('span', { class: 'fin-muted' }, shortDate(day(prevRange.from, i))), ' ', h('span', { class: 'fin-num fin-muted' }, money(prev[i], 'EUR'))]);
+    if (!a && !b) { tip.hide(); return; }
+    tip.show([a, a && b && h('br'), b], x(i) / W, y(Math.max(cur[i] ?? 0, prev[i] ?? 0)) / H);
   });
-  svg.addEventListener('pointerleave', () => {
-    svg.querySelectorAll('.fin-col.is-active').forEach((n) => n.classList.remove('is-active'));
-    showTotal();
-    tip.hide();
-  });
-  showTotal();
+  hit.addEventListener('pointerleave', hide);
 
-  const table = h('details', { class: 'fin-chart-table' },
-    h('summary', {}, 'Show as a table'),
-    h('div', { class: 'fin-scroll' }, h('table', { class: 'fin-table' },
-      h('caption', { class: 'fin-sr' }, `Income and spending by ${r.unit}`),
-      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, r.unit[0].toUpperCase() + r.unit.slice(1)),
-        h('th', { scope: 'col', class: 'fin-r' }, 'Income'), h('th', { scope: 'col', class: 'fin-r' }, 'Spending'), h('th', { scope: 'col', class: 'fin-r' }, 'Net'))),
-      h('tbody', {}, series.map((b) => h('tr', {},
-        h('th', { scope: 'row' }, bucketTitle(b.key, r.unit)),
-        h('td', { class: 'fin-r fin-num' }, money(b.income, 'EUR')),
-        h('td', { class: 'fin-r fin-num' }, money(b.expenses, 'EUR')),
-        h('td', { class: `fin-r fin-num ${tone(b.income - b.expenses)}` }, signed(b.income - b.expenses, 'EUR'))))))));
-
-  return h('section', { class: 'fin-card fin-pad', 'aria-labelledby': 'chart-h' },
-    h('div', { class: 'fin-chart-head' },
-      h('h3', { id: 'chart-h', class: 'fin-label' }, `Income and spending by ${r.unit}`),
-      h('ul', { class: 'fin-legend', 'aria-label': 'Legend' },
-        h('li', {}, h('span', { class: 'fin-key fin-key-in' }), 'Income'),
-        h('li', {}, h('span', { class: 'fin-key fin-key-out' }), 'Spending'))),
-    readout,
-    chartWrap,
-    table);
+  return h('section', { class: 'fin-card fin-pad', 'aria-labelledby': 'compare-h' },
+    h('div', { class: 'fin-chart-head' }, h('h3', { id: 'compare-h', class: 'fin-label' }, 'Spending')),
+    h('div', { class: 'fin-compare-head' },
+      h('div', { class: 'fin-compare-now' },
+        h('span', { class: 'fin-compare-name' }, periodName(range)),
+        h('span', { class: 'fin-compare-value' }, h('span', { class: 'fin-num' }, money(now, 'EUR')),
+          diff !== 0 && h('span', { class: `fin-num fin-compare-diff ${diff > 0 ? 'fin-neg' : 'fin-pos'}`, title: diff > 0 ? 'More than the period before by the same day' : 'Less than the period before by the same day' },
+            `${diff > 0 ? '+' : '−'}${money(Math.abs(diff), 'EUR')}`))),
+      h('div', { class: 'fin-compare-before' },
+        h('span', { class: 'fin-compare-name' }, periodName(prevRange),
+          partial && cur.length > 0 && h('span', { class: 'fin-muted' }, ` (same ${cur.length} day${cur.length === 1 ? '' : 's'})`)),
+        h('span', { class: 'fin-compare-value fin-num' }, money(sameDay, 'EUR')),
+        partial && h('span', { class: 'fin-stat-note' }, `${money(prev[prev.length - 1] ?? 0, 'EUR')} in all`))),
+    wrap);
 }
 
 // A donut: `slices` ({ label, amount, slot }: slot 0–6 or 'other' picks the colour) around the total.
@@ -227,57 +213,324 @@ export function donutChart(title, slices, total, { share }) {
   return wrap;
 }
 
-// Spending (or income) per top-level category, largest first, each opening onto its subcategories.
-// A donut of the top-level categories (the biggest seven, the rest as Other) with the total in the
-// middle, over the list of every category with its amount and share; a category with subcategories
-// opens to show them. Slice colours go by rank (validated categorical palette); each list row
-// carries the same colour as a dot.
-// `search(ids, types)` gives the search showing a row's transactions in the period (null: none).
-export function categoryBreakdown(title, rows, total, search = null) {
-  const name = (id) => (id === REFUNDS_UNMATCHED ? 'Refunds with no expense category'
-    : id === DIVIDENDS ? 'Dividends'
-      : id ? catLabel(id) || 'Deleted category' : 'Uncategorised');
+// A category's name in Insights, the made-up ones included.
+const catName = (id) => (id === REFUNDS_UNMATCHED ? 'Refunds with no expense category'
+  : id === DIVIDENDS ? 'Dividends'
+    : id ? catLabel(id) || 'Deleted category' : 'Uncategorised');
+// The search showing a category's transactions (`search` as breakdownList's), or null.
+const categorySearch = (search, id) => {
+  if (!search || id === REFUNDS_UNMATCHED || id == null) return null;
+  return id === DIVIDENDS ? search([], ['dividend']) : search([id]);
+};
+
+// The list under a category chart: every category with its amount and share of `total`, a category
+// with subcategories opening to show them. `dot(id)` gives the attributes of a row's colour dot
+// (matching its slice). `search(ids, types)` gives the search showing a row's transactions in the
+// period (null: none). `extra` rows ({ label, amount, dot }) go last, without a link.
+function breakdownList(rows, total, search, dot, extra = []) {
   const share = (amount) => (total > 0 ? `${Math.round((amount / total) * 100)}%` : '');
+  const dotEl = (attrs) => h('span', { class: 'fin-dot', 'data-slot': 'none', ...attrs, 'aria-hidden': 'true' });
+  // A row's name opens its transactions (not the row of an opening list, whose name opens it, nor a
+  // parent's own part, without a category of its own to search for).
+  const searchOf = (id) => categorySearch(search, id);
+  const row = (label, amount, child, to, attrs) => h('div', { class: `fin-break-row fin-break-row--dot${child ? ' fin-break-child' : ''}` },
+    child ? h('span', { 'aria-hidden': 'true' }) : dotEl(attrs),
+    to ? pageLink(label, to, 'fin-break-name fin-break-link') : h('span', { class: 'fin-break-name' }, label),
+    h('span', { class: 'fin-num fin-break-amt' }, money(amount, 'EUR')),
+    h('span', { class: 'fin-num fin-break-pct fin-muted' }, share(amount)));
+  const line = (id, amount, child = false, { linked = true } = {}) =>
+    row(child ? (category(id)?.name ?? catName(id)) : catName(id), amount, child, linked && searchOf(id), child ? null : dot(id));
+  return h('ul', { class: 'fin-break' },
+    rows.map((c) => h('li', {},
+      c.children.length
+        ? h('details', {},
+          h('summary', {}, line(c.id, c.amount, false, { linked: false })),
+          h('div', { class: 'fin-break-children' }, c.children.map((k) => line(k.id, k.amount, true)),
+            c.amount - c.children.reduce((x, k) => x + k.amount, 0) !== 0 &&
+              line(null, c.amount - c.children.reduce((x, k) => x + k.amount, 0), true, { linked: false }),
+            searchOf(c.id) && h('p', { class: 'fin-break-all' }, pageLink(`See all of ${catName(c.id)}`, searchOf(c.id), 'fin-link fin-link-sm'))))
+        : line(c.id, c.amount))),
+    extra.map((x) => h('li', {}, row(x.label, x.amount, false, null, x.dot))));
+}
+
+// The colour slot of each of `rows` by rank, as on the donuts: the biggest seven, then Other.
+const slotsOf = (rows) => {
   const positive = rows.filter((c) => c.amount > 0);
-  const slices = positive.slice(0, DONUT_SLOTS).map((c, i) => ({ label: name(c.id), amount: c.amount, slot: String(i) }));
-  const rest = positive.slice(DONUT_SLOTS).reduce((sum, c) => sum + c.amount, 0);
-  if (rest > 0) slices.push({ label: 'Other', amount: rest, slot: 'other' });
-  const slotOf = (id) => {
+  return (id) => {
     const i = positive.findIndex((c) => c.id === id);
     return i < 0 ? null : i < DONUT_SLOTS ? String(i) : 'other';
   };
-  const dot = (slot) => h('span', { class: 'fin-dot', 'data-slot': slot ?? 'none', 'aria-hidden': 'true' });
-  // A row's name opens its transactions (not the row of an opening list, whose name opens it, nor a
-  // parent's own part, without a category of its own to search for).
-  const searchOf = (id) => {
-    if (!search || id === REFUNDS_UNMATCHED) return null;
-    return id === DIVIDENDS ? search([], ['dividend']) : search([id ?? '']);
+};
+
+// Rings around a summary: `outer` and `inner` are segments ({ label, amount, attrs, share }) laid
+// round from the top, a full turn being `base`; what's left of a ring shows as its track. With no
+// `outer` (null), the inner segments make a single ring.
+// `summary` is [caption, value, note, last, lastClass] for the middle. Hover or focus a segment to read
+// it in the middle (and in a tooltip beside it).
+function ringsChart(title, outer, inner, base, summary) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs = {}) => {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    return n;
   };
-  const line = (id, amount, child = false, { linked = true } = {}) => h('div', { class: `fin-break-row fin-break-row--dot${child ? ' fin-break-child' : ''}` },
-    child ? h('span', { 'aria-hidden': 'true' }) : dot(slotOf(id)),
-    (() => {
-      const label = child ? (category(id)?.name ?? name(id)) : name(id);
-      const to = linked && searchOf(id);
-      return to
-        ? pageLink(label, to, 'fin-break-name fin-break-link')
-        : h('span', { class: 'fin-break-name' }, label);
-    })(),
-    h('span', { class: 'fin-num fin-break-amt' }, money(amount, 'EUR')),
-    h('span', { class: 'fin-num fin-break-pct fin-muted' }, share(amount)));
-  return h('section', { class: 'fin-card fin-pad', 'aria-label': title },
-    h('h3', { class: 'fin-label' }, title),
-    rows.length === 0 ? h('p', { class: 'fin-empty' }, 'Nothing in this period.') : [
-      slices.length > 0 && donutChart(title, slices, total, { share }),
-      h('ul', { class: 'fin-break' }, rows.map((c) => h('li', {},
-        c.children.length
-          ? h('details', {},
-            h('summary', {}, line(c.id, c.amount, false, { linked: false })),
-            h('div', { class: 'fin-break-children' }, c.children.map((k) => line(k.id, k.amount, true)),
-              c.amount - c.children.reduce((x, k) => x + k.amount, 0) !== 0 &&
-                line(null, c.amount - c.children.reduce((x, k) => x + k.amount, 0), true, { linked: false }),
-              searchOf(c.id) && h('p', { class: 'fin-break-all' }, pageLink(`See all of ${name(c.id)}`, searchOf(c.id), 'fin-link fin-link-sm'))))
-          : line(c.id, c.amount)))),
-    ]);
+  const S = 240; const C = S / 2; const WIDTH = 9; const R_OUT = 112; const R_IN = 97;
+  const svg = el('svg', { viewBox: `0 0 ${S} ${S}`, class: 'fin-rings', role: 'group', 'aria-label': title });
+  const wrap = h('div', { class: 'fin-rings-wrap' }, svg);
+  const tip = chartTip(wrap, svg);
+  const CLASSES = ['fin-rings-cap', 'fin-rings-value', 'fin-rings-note', 'fin-rings-last'];
+  const lines = [C - 28, C + 2, C + 24, C + 45].map((y, i) => el('text', { x: C, y, class: CLASSES[i], 'text-anchor': 'middle' }));
+  const write = ([cap, value, note, last = '', cls = '']) => {
+    [cap, value, note, last].forEach((t, i) => { lines[i].textContent = t; });
+    lines[3].setAttribute('class', `fin-rings-last${cls ? ` ${cls}` : ''}`);
+  };
+  const pt = (r, a) => `${(C + r * Math.sin(a)).toFixed(2)},${(C - r * Math.cos(a)).toFixed(2)}`;
+  const ring = (segments, r) => {
+    svg.append(el('circle', { cx: C, cy: C, r, class: 'fin-rings-track', 'stroke-width': WIDTH }));
+    // A gap between segments the width of the rounded ends, and a little more.
+    const gap = segments.length > 1 ? (WIDTH + 3) / r : 0;
+    let a0 = 0;
+    for (const sg of segments) {
+      if (a0 >= 2 * Math.PI - 1e-3) break;
+      const span = Math.min((sg.amount / base) * 2 * Math.PI, 2 * Math.PI - a0);
+      const from = a0 + gap / 2;
+      const to = Math.max(from + 1e-3, a0 + span - gap / 2);
+      const whole = to - from >= 2 * Math.PI - 1e-3;
+      const path = el('path', {
+        class: 'fin-rings-seg', tabindex: '0', 'stroke-width': WIDTH, 'data-slot': 'none', ...sg.attrs,
+        d: whole ? `M${pt(r, 0)}A${r},${r} 0 1 1 ${pt(r, Math.PI)}A${r},${r} 0 1 1 ${pt(r, 0)}`
+          : `M${pt(r, from)}A${r},${r} 0 ${to - from > Math.PI ? 1 : 0} 1 ${pt(r, to)}`,
+        'aria-label': `${sg.label}: ${money(sg.amount, 'EUR')}, ${sg.share}`,
+      });
+      const mid = (from + to) / 2;
+      const short = sg.label.length > 18 ? `${sg.label.slice(0, 17)}…` : sg.label;
+      const show = () => {
+        svg.classList.add('is-lit');
+        path.classList.add('is-lit');
+        write([short, money(sg.amount, 'EUR'), sg.share]);
+        tip.show([h('strong', {}, sg.label), ' ', h('span', { class: 'fin-num' }, money(sg.amount, 'EUR')), ` · ${sg.share}`],
+          (C + r * Math.sin(mid)) / S, (C - r * Math.cos(mid)) / S);
+      };
+      const hide = () => { svg.classList.remove('is-lit'); path.classList.remove('is-lit'); write(summary); tip.hide(); };
+      path.addEventListener('pointerenter', show);
+      path.addEventListener('focus', show);
+      path.addEventListener('pointerleave', hide);
+      path.addEventListener('blur', hide);
+      svg.append(path);
+      a0 += span;
+    }
+  };
+  if (outer) ring(outer, R_OUT);
+  ring(inner, outer ? R_IN : R_OUT);
+  write(summary);
+  svg.append(...lines);
+  return wrap;
+}
+
+// Cash flow rings: income on the outer ring and spending on the inner one, on the same scale (the
+// larger of the two), with what was spent of the income in the middle and what's left or over. What
+// one ring falls short of the other shows as its empty track: on the outer ring, spending that income
+// didn't cover; on the inner one, what was saved. Beside it, the lists of income and of
+// spending by category. Spending keeps the donut colours; income is in shades of green by rank.
+// `spendingOnly` (credit cards, whose payments are transfers): a single ring of spending, its list.
+export function cashflowRings(r, searchSpend, searchEarn, { spendingOnly = false } = {}) {
+  const income = spendingOnly ? 0 : Math.max(0, r.income);
+  const spent = Math.max(0, r.expenses);
+  const base = Math.max(income, spent);
+  const over = spent - income;
+  const pct = (amount, total) => (total > 0 ? `${Math.round((amount / total) * 100)}%` : '');
+  const top = (rows) => {
+    const positive = rows.filter((c) => c.amount > 0);
+    const kept = positive.slice(0, DONUT_SLOTS);
+    const rest = positive.slice(DONUT_SLOTS).reduce((sum, c) => sum + c.amount, 0);
+    return { kept, rest };
+  };
+  // Income shades: the biggest category in full green, each next one lighter.
+  const SHADES = [1, 0.78, 0.62, 0.5, 0.4, 0.32, 0.26];
+  const earnRank = r.earning.filter((c) => c.amount > 0).map((c) => c.id);
+  const shadeOf = (id) => {
+    const i = earnRank.indexOf(id);
+    return { 'data-tone': 'pos', style: `--shade: ${i < 0 ? 0 : i < SHADES.length ? SHADES[i] : 0.18}` };
+  };
+  const inTotal = income;
+  const ins = top(r.earning);
+  const outer = [
+    ...ins.kept.map((c) => ({ label: catName(c.id), amount: c.amount, attrs: shadeOf(c.id), share: pct(c.amount, inTotal) })),
+    ...(ins.rest > 0 ? [{ label: 'Other income', amount: ins.rest, attrs: { 'data-tone': 'pos', style: '--shade: 0.18' }, share: pct(ins.rest, inTotal) }] : []),
+  ];
+  const slotOf = slotsOf(r.spending);
+  const outs = top(r.spending);
+  const inner = [
+    ...outs.kept.map((c) => ({ label: catName(c.id), amount: c.amount, attrs: { 'data-slot': slotOf(c.id) }, share: pct(c.amount, spent) })),
+    ...(outs.rest > 0 ? [{ label: 'Other', amount: outs.rest, attrs: { 'data-slot': 'other' }, share: pct(outs.rest, spent) }] : []),
+  ];
+  const earning = r.earning.filter((c) => c.amount !== 0);
+  const spending = r.spending.filter((c) => c.amount !== 0);
+  const kinds = spending.length;
+  const summary = spendingOnly
+    ? ['Spent', money(spent, 'EUR'), kinds ? `in ${kinds} categor${kinds === 1 ? 'y' : 'ies'}` : '']
+    : ['Spent', money(spent, 'EUR'), `of ${money(income, 'EUR')} income`,
+      ...(base === 0 ? [] : over > 0 ? [`${money(over, 'EUR')} over`, 'fin-neg'] : [`${money(-over, 'EUR')} left`, 'fin-pos'])];
+  const head = (label, n, total) => h('div', { class: 'fin-rings-head' },
+    h('span', {}, label, h('span', { class: 'fin-muted' }, ` · ${n}`)),
+    h('span', { class: 'fin-num' }, money(total, 'EUR')));
+  const spendList = [
+    head('Spending', spending.length, spent),
+    spending.length
+      ? breakdownList(spending, spent, searchSpend, (id) => ({ 'data-slot': slotOf(id) ?? 'none' }))
+      : h('p', { class: 'fin-empty' }, 'No spending in this period.'),
+  ];
+  return h('section', { class: 'fin-card fin-pad', 'aria-labelledby': 'rings-h' },
+    h('h3', { id: 'rings-h', class: 'fin-label' }, spendingOnly ? 'Spending by category' : 'Cash flow by category'),
+    h('div', { class: 'fin-rings-card' },
+      h('div', { class: 'fin-rings-side' },
+        ringsChart(spendingOnly ? `Spending: ${money(spent, 'EUR')}` : `Cash flow: spent ${money(spent, 'EUR')} of ${money(income, 'EUR')} income`,
+          spendingOnly ? null : outer, inner, base || 1, summary),
+        !spendingOnly && h('ul', { class: 'fin-legend fin-rings-key', 'aria-label': 'Rings' },
+          h('li', {}, 'Outer ring: income'), h('li', {}, 'Inner ring: spending'))),
+      h('div', { class: 'fin-rings-lists' },
+        !spendingOnly && [
+          head('Income', earning.length, income),
+          earning.length
+            ? breakdownList(earning, inTotal, searchEarn, shadeOf)
+            : h('p', { class: 'fin-empty' }, 'No income in this period.'),
+        ],
+        spendList)));
+}
+
+// Where a period's money came from and went: a Sankey chart (model.js cashflowFlows). Income
+// categories on the left flow into the cash flow, which flows out to the spending categories and to
+// what was saved, and each spending category on to its subcategories (not on a phone, too narrow).
+// Spending keeps its donut colour. Hover or focus a category to read it and light its flows; a
+// category opens its transactions in the period. `searchSpend` and `searchEarn` are breakdownList's.
+export function cashflowSankey(r, searchSpend, searchEarn) {
+  const flows = cashflowFlows(r);
+  if (!flows) return null;
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs = {}) => {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    return n;
+  };
+  const narrow = isPhone();
+  const nodes = flows.nodes.filter((n) => !narrow || n.col < 3);
+  const keys = new Set(nodes.map((n) => n.key));
+  const links = flows.links.filter((l) => keys.has(l.from) && keys.has(l.to));
+  const cols = Math.max(...nodes.map((n) => n.col)) + 1;
+  const W = narrow ? 380 : 760; const PLOT = narrow ? 300 : 340; const NODE = narrow ? 10 : 12;
+  const GAP = narrow ? 5 : 7; const PAD = 8;
+  const colX = (c) => (c / (cols - 1)) * (W - NODE);
+  // One scale for every column, the one that lets the fullest of columns 0–2 fit with its gaps.
+  const inCol = (c) => nodes.filter((n) => n.col === c);
+  const k = Math.min(...[0, 1, 2].map((c) => inCol(c)).filter((list) => list.length)
+    .map((list) => (PLOT - GAP * (list.length - 1)) / list.reduce((s, n) => s + n.value, 0)));
+  const byKey = new Map(nodes.map((n) => [n.key, n]));
+  for (const c of [0, 1, 2]) {
+    const list = inCol(c);
+    const height = list.reduce((s, n) => s + Math.max(1, n.value * k), 0) + GAP * (list.length - 1);
+    let y = PAD + (PLOT - height) / 2;
+    for (const n of list) {
+      Object.assign(n, { x: colX(c), y, h: Math.max(1, n.value * k), outY: 0, inY: 0 });
+      y += n.h + GAP;
+    }
+  }
+  // Subcategories start level with their category, pushed down past the ones above.
+  let floor = 0;
+  for (const n of inCol(3)) {
+    const parent = byKey.get(links.find((l) => l.to === n.key).from);
+    const y = Math.max(parent.y + parent.outY, floor);
+    Object.assign(n, { x: colX(3), y, h: Math.max(1, n.value * k), outY: 0, inY: 0 });
+    parent.outY += n.value * k;
+    floor = y + n.h + 3;
+  }
+  for (const n of inCol(3)) byKey.get(links.find((l) => l.to === n.key).from).outY = 0;
+  const H = Math.max(PLOT + PAD * 2, floor + PAD);
+
+  const name = (n) => (n.kind === 'cash' ? 'Cash flow' : n.kind === 'saved' ? 'Saved' : n.kind === 'deficit' ? 'From savings'
+    : n.cat == null ? 'Other' : n.kind === 'sub' ? category(n.cat)?.name ?? catName(n.cat) : catName(n.cat));
+  const share = (v) => (flows.income > 0 ? ` · ${Math.round((v / flows.income) * 100)}% of income` : '');
+  const tone = (n) => (n.kind === 'deficit' ? 'neg' : n.slot == null ? 'pos' : null);
+  const searchOf = (n) => (n.kind === 'income' ? categorySearch(searchEarn, n.cat)
+    : n.kind === 'spend' || n.kind === 'sub' ? categorySearch(searchSpend, n.cat) : null);
+
+  const svg = el('svg', {
+    viewBox: `0 0 ${W} ${H.toFixed(0)}`, class: 'fin-sankey', role: 'group',
+    'aria-label': `Where the money went: ${money(flows.income, 'EUR')} of income, ${money(flows.spent, 'EUR')} of spending`,
+  });
+  const wrap = h('div', { class: 'fin-sankey-wrap' }, svg);
+  const tip = chartTip(wrap, svg);
+  const linkEls = [];
+  for (const l of links) {
+    const s = byKey.get(l.from); const t = byKey.get(l.to);
+    const w = l.value * k;
+    const x0 = s.x + NODE; const x1 = t.x; const xm = (x0 + x1) / 2;
+    const y0 = s.y + s.outY; const y1 = t.y + t.inY;
+    s.outY += w; t.inY += w;
+    const coloured = t.col === 1 ? s : t; // a flow takes the colour of its category
+    const path = el('path', {
+      class: 'fin-sankey-link', 'data-slot': coloured.slot ?? 'none', 'data-tone': tone(coloured) ?? 'none',
+      d: `M${x0},${y0}C${xm},${y0} ${xm},${y1} ${x1},${y1}L${x1},${y1 + w}C${xm},${y1 + w} ${xm},${y0 + w} ${x0},${y0 + w}Z`,
+    });
+    path.dataset.from = l.from; path.dataset.to = l.to;
+    path.addEventListener('pointerenter', () => tip.show([h('strong', {}, `${name(s)} → ${name(t)}`), ' ',
+      h('span', { class: 'fin-num' }, money(l.value, 'EUR'))], (xm) / W, (y1 + w / 2) / H));
+    path.addEventListener('pointerleave', () => tip.hide());
+    linkEls.push(path);
+    svg.append(path);
+  }
+  const light = (key) => {
+    svg.classList.toggle('is-lit', key != null);
+    for (const p of linkEls) p.classList.toggle('is-lit', p.dataset.from === key || p.dataset.to === key);
+  };
+  for (const n of nodes) {
+    const to = searchOf(n);
+    const rect = el('rect', {
+      class: 'fin-sankey-node', x: n.x, y: n.y, width: NODE, height: n.h, rx: Math.min(3, n.h / 2),
+      'data-slot': n.slot ?? 'none', 'data-tone': tone(n) ?? 'none', tabindex: '0',
+      'aria-label': `${name(n)}: ${money(n.value, 'EUR')}${share(n.value)}`, ...(to && { role: 'link' }),
+    });
+    const show = () => {
+      light(n.key);
+      tip.show([h('strong', {}, name(n)), ' ', h('span', { class: 'fin-num' }, money(n.value, 'EUR')), share(n.value)],
+        (n.x + NODE / 2) / W, n.y / H);
+    };
+    const hide = () => { light(null); tip.hide(); };
+    rect.addEventListener('pointerenter', show);
+    rect.addEventListener('focus', show);
+    rect.addEventListener('pointerleave', hide);
+    rect.addEventListener('blur', hide);
+    if (to) {
+      const open = () => { setView(to); render(); };
+      rect.addEventListener('click', open);
+      rect.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
+    }
+    svg.append(rect);
+    // Labels sit beside their node, towards the middle for the last two columns; a node too thin for
+    // its name is read by hovering it.
+    if (n.kind === 'cash' ? narrow : n.h < 10) continue;
+    const left = n.col >= 2;
+    const lx = left ? n.x - 6 : n.x + NODE + 6;
+    const two = n.h >= 22 || n.kind === 'cash';
+    const cy = n.y + n.h / 2;
+    const max = narrow ? 16 : 24;
+    const label = name(n).length > max ? `${name(n).slice(0, max - 1)}…` : name(n);
+    const text = el('text', { class: 'fin-sankey-label', x: lx, y: two ? cy - 2 : cy + 3, 'text-anchor': left ? 'end' : 'start' });
+    const t1 = el('tspan', { class: 'fin-sankey-name' });
+    t1.textContent = label;
+    text.append(t1);
+    if (two) {
+      const t2 = el('tspan', { class: 'fin-sankey-amt', x: lx, dy: 12 });
+      t2.textContent = money(n.value, 'EUR');
+      text.append(t2);
+    }
+    svg.append(text);
+  }
+  return h('section', { class: 'fin-card fin-pad', 'aria-labelledby': 'sankey-h' },
+    h('div', { class: 'fin-chart-head' }, h('h3', { id: 'sankey-h', class: 'fin-label' }, 'Where the money went')),
+    wrap,
+    h('p', { class: 'fin-hint' }, narrow
+      ? 'Income on the left, spending on the right. Tap a category to see its transactions.'
+      : 'Income on the left, spending and its subcategories on the right. Click a category to see its transactions.'));
 }
 
 // What investments are made of today: a donut by holding (the biggest seven, the rest as Other), by
@@ -371,6 +624,10 @@ export function insightsPanel(accountIds, { spendingOnly = false, balanceOf = nu
   const searchFor = (cats, types) => ({
     name: 'search', cats, types, accounts: accountIds ? [...accountIds] : [], from: range.from, to: range.to > today() ? today() : range.to, // the same period as the totals
   });
+  // Each category opens its transactions in the period (in these accounts) as search results;
+  // uncategorised ones only of the chart's own kind.
+  const searchSpend = (ids, types) => searchFor(ids, types ?? (ids[0] === '' ? ['expense', 'refund'] : []));
+  const searchEarn = (ids, types) => searchFor(ids, types ?? (ids[0] === '' ? ['income'] : []));
   const vs = (now, before) => h('p', { class: 'fin-stat-note' }, versus(now, before, prevRange));
   const avg = avgR ? {
     months: whole.months,
@@ -400,16 +657,9 @@ export function insightsPanel(accountIds, { spendingOnly = false, balanceOf = nu
         ? 'No spending in this period. Payments to the card are transfers, so they don’t count.'
         : 'No income or spending in this period. Transfers between your accounts don’t count.')
       : [
-        spendingOnly
-          ? h('section', { class: 'fin-card fin-pad', 'aria-labelledby': 'spend-time-h' },
-            h('div', { class: 'fin-chart-head' }, h('h3', { id: 'spend-time-h', class: 'fin-label' }, `Spending by ${r.unit}`)),
-            singleColumns(r.series.map((b) => ({ key: b.key, value: b.expenses })), r.unit, range, 'Spending'))
-          : incomeSpendChart(r),
-        h('div', { class: 'fin-break-grid' },
-          // Each category opens its transactions in the period (in these accounts) as search results;
-          // uncategorised ones only of the card's own kind.
-          categoryBreakdown('Spending by category', r.spending, r.expenses, (ids, types) => searchFor(ids, types ?? (ids[0] === '' ? ['expense', 'refund'] : []))),
-          !spendingOnly && categoryBreakdown('Income by category', r.earning, r.income, (ids, types) => searchFor(ids, types ?? (ids[0] === '' ? ['income'] : [])))),
+        !spendingOnly && cashflowSankey(r, searchSpend, searchEarn),
+        spendingCompareChart(r, p, range, prevRange),
+        cashflowRings(r, searchSpend, searchEarn, { spendingOnly }),
       ],
     h('p', { class: 'fin-hint fin-mt' }, 'Transfers between your accounts, opening balances and transactions after today aren’t counted. Loans and repayments count only what isn’t owed back, refunds lower spending (in their first category that isn’t an income one, like a salary), and a transaction with several categories counts under its first one.'));
 }
@@ -429,92 +679,13 @@ export function balanceChart(account, range) {
 }
 
 // The period of the same length just before `range`.
-export function previousRange({ from, to }) {
-  const day = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
-  const days = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 864e5) + 1;
-  return { from: day(from, -days), to: day(from, -1) };
-}
+export const previousRange = previousPeriod;
 export const prevLabel = ({ from, to }) => `${fullDate(from)} – ${fullDate(to)}`;
 // "+12% vs 1 Jan 2025 – 31 Dec 2025", "new", or "same as …".
 export function versus(now, before, prevRange) {
   if (!before) return now ? `nothing in ${prevLabel(prevRange)}` : '';
   const pct = Math.round(((now - before) / Math.abs(before)) * 100);
   return pct === 0 ? `same as ${prevLabel(prevRange)}` : `${pct > 0 ? '+' : ''}${pct}% vs ${prevLabel(prevRange)}`;
-}
-
-// One series as columns from a zero baseline (no legend: the heading names it). Hover or focus a
-// column for its value; the table under it has every value.
-export function singleColumns(series, unit, range, label) {
-  const NS = 'http://www.w3.org/2000/svg';
-  const el = (tag, attrs = {}) => {
-    const n = document.createElementNS(NS, tag);
-    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
-    return n;
-  };
-  const narrow = isPhone(); // drawn for a phone's width there, as incomeSpendChart
-  const W = narrow ? 380 : 760; const H = 200; const L = 52; const R = 8; const T = 10; const B = 26;
-  const plotW = W - L - R; const plotH = H - T - B;
-  const top = Math.max(1, ...series.map((b) => b.value));
-  const mag = 10 ** Math.floor(Math.log10(top));
-  const niceTop = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((v) => v >= top);
-  const y = (v) => T + plotH - (Math.max(0, v) / niceTop) * plotH;
-  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'fin-chart', role: 'group', 'aria-label': `${label}, by ${unit}` });
-  for (let i = 0; i <= 4; i += 1) {
-    const v = (niceTop / 4) * i;
-    svg.append(el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: i ? 'fin-grid-line' : 'fin-axis-line' }));
-    const t = el('text', { x: L - 8, y: y(v) + 4, class: 'fin-tick', 'text-anchor': 'end' });
-    t.textContent = compactEUR(v);
-    svg.append(t);
-  }
-  const slot = plotW / series.length;
-  const barW = Math.max(2, Math.min(24, slot - 6));
-  const every = Math.ceil(series.length / (narrow ? 6 : 12));
-  const multiYear = range.from.slice(0, 4) !== range.to.slice(0, 4);
-  const readout = h('p', { class: 'fin-readout fin-muted', 'aria-live': 'polite' }, 'Hover or focus a column for its value.');
-  const chartWrap = h('div', { class: 'fin-chart-wrap' }, svg);
-  const tip = chartTip(chartWrap, svg);
-  svg.addEventListener('pointerleave', () => tip.hide());
-  series.forEach((b, i) => {
-    const cx = L + slot * i + slot / 2;
-    const g = el('g', { class: 'fin-col' });
-    const hit = el('rect', { x: L + slot * i, y: T, width: slot, height: plotH, class: 'fin-hit', tabindex: '0', 'aria-label': `${bucketTitle(b.key, unit)}: ${money(b.value, 'EUR')}` });
-    g.append(hit);
-    const y0 = T + plotH;
-    const yv = y(b.value);
-    if (y0 - yv >= 0.5) {
-      const rr = Math.min(4, barW / 2, y0 - yv);
-      const x = cx - barW / 2;
-      g.append(el('path', { class: 'fin-mark-out', d: `M${x},${y0}V${yv + rr}Q${x},${yv} ${x + rr},${yv}H${x + barW - rr}Q${x + barW},${yv} ${x + barW},${yv + rr}V${y0}Z` }));
-    }
-    const info = () => [h('strong', {}, bucketTitle(b.key, unit)), ' ', h('strong', { class: 'fin-num' }, money(b.value, 'EUR'))];
-    const show = () => {
-      svg.querySelectorAll('.fin-col.is-active').forEach((n) => n.classList.remove('is-active'));
-      g.classList.add('is-active');
-      readout.replaceChildren(...info());
-      tip.show(info(), cx / W, yv / H);
-    };
-    hit.addEventListener('pointerenter', show);
-    hit.addEventListener('focus', show);
-    hit.addEventListener('blur', () => tip.hide());
-    svg.append(g);
-    if (i % every === 0) {
-      const t = el('text', { x: cx, y: H - 8, class: 'fin-tick', 'text-anchor': 'middle' });
-      t.textContent = bucketLabel(b.key, unit, multiYear);
-      svg.append(t);
-    }
-  });
-  return [
-    readout,
-    chartWrap,
-    h('details', { class: 'fin-chart-table' },
-      h('summary', {}, 'Show as a table'),
-      h('div', { class: 'fin-scroll' }, h('table', { class: 'fin-table' },
-        h('caption', { class: 'fin-sr' }, `${label}, by ${unit}`),
-        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, unit[0].toUpperCase() + unit.slice(1)), h('th', { scope: 'col', class: 'fin-r' }, 'Spending'))),
-        h('tbody', {}, series.map((b) => h('tr', {},
-          h('th', { scope: 'row' }, bucketTitle(b.key, unit)),
-          h('td', { class: 'fin-r fin-num' }, money(b.value, 'EUR')))))))),
-  ];
 }
 
 // Insights across all accounts, in two tabs sharing the period: income and spending, and net worth.

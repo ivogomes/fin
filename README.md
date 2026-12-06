@@ -181,7 +181,13 @@ An investment account's Insights tab (its value, what was invested and the gain 
 
 **Price history:** an investment account's Insights has **Load price history**: weekly closing prices per holding (Alpha Vantage for non-US exchanges, Twelve Data for US ones; one lookup each), kept in `holdings.price_history` and refreshed weekly after that. With it, past values use each week's close instead of the last trade price.
 
-**Insights comparisons:** income and spending are compared with the period of the same length just before (this year against last year).
+**Insights comparisons:** income and spending are compared with the period just before (`previousPeriod` in `model.js`): as many whole calendar months for a range of whole months (this month against last month, this year against last year), otherwise as many days.
+
+**Spending against the period before:** the first chart under the totals (`spendingCompareChart` in `insights.js`) draws spending added up day by day through the period, up to today, over the same for the period before, lined up by day (the 6th against the 6th). Above it are spending so far with how much more or less that is than the period before by the same day, and the period before's total by that day and in all. Hovering the plot reads both on a day. It replaces the income and spending columns by day, week or month, on credit cards too.
+
+**Where the money went:** Income and spending opens with a Sankey chart (`cashflowSankey` in `insights.js`, flows from `cashflowFlows` in `model.js`) of the period: income categories flow into the cash flow, which flows out to the top-level spending categories and what was saved, and each spending category on to its subcategories. When spending is more than income, the difference comes in as **From savings**. Each column keeps its biggest seven categories and joins the rest as Other, and spending keeps its donut colours. Clicking a category opens its transactions in the period. On a phone the subcategories are left out.
+
+**Cash flow by category:** below the charts, rings (`cashflowRings` in `insights.js`) put income on the outer ring and spending on the inner one, on the same scale, with what was spent of the income in the middle and how much is left or over. When spending is more than income, the outer ring stops short, its empty track being the spending income didn't cover; when it's less, what was saved shows as the inner ring's empty track. Beside them are the lists of income and spending by category, each opening onto its subcategories and its transactions. An account's Insights tab has the same; a credit card (whose payments are transfers) has a single ring of its spending, with the spending list.
 
 ## Assets
 

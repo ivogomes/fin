@@ -1348,6 +1348,31 @@ export function periodRange(preset, today, { from, to, first } = {}) {
   }
 }
 
+// The period just before `range`, to compare with: as many whole calendar months before when the
+// range is whole months (this month → last month, this year → last year), else as many days.
+export function previousPeriod({ from, to }) {
+  const monthEnd = (d) => iso(new Date(Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)), 0)));
+  if (from.endsWith('-01') && to === monthEnd(to)) {
+    const index = (d) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7));
+    return { from: `${addMonths(from.slice(0, 7), -(index(to) - index(from) + 1))}-01`, to: addDays(from, -1) };
+  }
+  const days = Math.round((utc(to) - utc(from)) / 864e5) + 1;
+  return { from: addDays(from, -days), to: addDays(from, -1) };
+}
+
+// Spending added up day by day from `from` to `to` (both included), from daily totals
+// ({ date, expenses }): the running total at the end of each day.
+export function runningSpending(daily, from, to) {
+  const days = Math.max(0, Math.round((utc(to) - utc(from)) / 864e5) + 1);
+  const each = new Array(days).fill(0);
+  for (const d of daily) {
+    const i = Math.round((utc(d.date) - utc(from)) / 864e5);
+    if (i >= 0 && i < days) each[i] += Number(d.expenses);
+  }
+  let sum = 0;
+  return each.map((v) => (sum += v));
+}
+
 // Bucket size for the chart: days for a couple of weeks, weeks up to a quarter, months up to two
 // years, years beyond.
 export function granularity(from, to) {
@@ -1518,9 +1543,69 @@ export function insightsFrom(totals, { from, to, categories }) {
     from, to, unit, income, expenses, refunds: Number(totals.refunds), net: income - expenses, count: Number(totals.count),
     savingsRate: income > 0 ? (income - expenses) / income : null,
     series: [...buckets.values()],
+    daily: totals.days.map((d) => ({ date: d.date, expenses: Number(d.expenses) })),
     spending: ranked(totals.spend),
     earning: ranked(totals.earn),
   };
+}
+
+// A period's money as flows for a Sankey chart (from insightsFrom): each income category into the
+// cash flow (column 1), the cash flow out to each top-level spending category and to what was saved
+// (column 2), and each spending category on to its subcategories (column 3). When spending is more
+// than income, the difference comes in from savings (column 0, 'deficit'). Each column keeps its
+// biggest `top` categories and joins the rest as Other; spending keeps the donut's colour slots.
+// Nodes are { key, col, kind, cat, value, slot }: kind is 'income' | 'deficit' | 'cash' | 'spend' |
+// 'saved' | 'sub', cat the category id ('' uncategorised, null for Other and the made-up nodes).
+// Links are { from, to, value } by node key. Null when the period has neither income nor spending.
+export function cashflowFlows(r, { top = 7, kids = 5 } = {}) {
+  const positive = (rows) => rows.filter((c) => c.amount > 0);
+  const keep = (rows, n) => {
+    const kept = rows.slice(0, n);
+    const rest = rows.slice(n).reduce((sum, c) => sum + c.amount, 0);
+    return { kept, rest };
+  };
+  const earning = positive(r.earning);
+  const spending = positive(r.spending);
+  const income = earning.reduce((sum, c) => sum + c.amount, 0);
+  const spent = spending.reduce((sum, c) => sum + c.amount, 0);
+  if (income <= 0 && spent <= 0) return null;
+  const nodes = [];
+  const links = [];
+  const cash = { key: 'cash', col: 1, kind: 'cash', cat: null, value: Math.max(income, spent), slot: null };
+
+  const ins = keep(earning, top);
+  for (const c of ins.kept) nodes.push({ key: `in:${c.id}`, col: 0, kind: 'income', cat: c.id, value: c.amount, slot: null });
+  if (ins.rest > 0) nodes.push({ key: 'in:other', col: 0, kind: 'income', cat: null, value: ins.rest, slot: null });
+  if (spent > income) nodes.push({ key: 'deficit', col: 0, kind: 'deficit', cat: null, value: spent - income, slot: null });
+  for (const n of nodes) links.push({ from: n.key, to: 'cash', value: n.value });
+  nodes.push(cash);
+
+  const outs = keep(spending, top);
+  const subs = [];
+  outs.kept.forEach((c, i) => {
+    const slot = String(i);
+    const key = `out:${c.id}`;
+    nodes.push({ key, col: 2, kind: 'spend', cat: c.id, value: c.amount, slot });
+    links.push({ from: 'cash', to: key, value: c.amount });
+    const children = keep(positive(c.children), kids);
+    for (const k of children.kept) {
+      subs.push({ key: `sub:${k.id}`, col: 3, kind: 'sub', cat: k.id, value: k.amount, slot });
+      links.push({ from: key, to: `sub:${k.id}`, value: k.amount });
+    }
+    if (children.rest > 0) {
+      subs.push({ key: `sub:${c.id}:other`, col: 3, kind: 'sub', cat: null, value: children.rest, slot });
+      links.push({ from: key, to: `sub:${c.id}:other`, value: children.rest });
+    }
+  });
+  if (outs.rest > 0) {
+    nodes.push({ key: 'out:other', col: 2, kind: 'spend', cat: null, value: outs.rest, slot: 'other' });
+    links.push({ from: 'cash', to: 'out:other', value: outs.rest });
+  }
+  if (income > spent) {
+    nodes.push({ key: 'saved', col: 2, kind: 'saved', cat: null, value: income - spent, slot: null });
+    links.push({ from: 'cash', to: 'saved', value: income - spent });
+  }
+  return { nodes: [...nodes, ...subs], links, income, spent };
 }
 
 // ── Holding lots (buys and sells) ────────────────────────────────────────────

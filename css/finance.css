@@ -1065,7 +1065,6 @@ input.fin-cat-add:focus { width: 10rem; border-style: solid; border-color: var(-
 .fin-chart-table .fin-table { margin-top: 8px; }
 .fin-chart-table th[scope="row"] { font-weight: 500; color: var(--f-text); font-size: 13px; }
 
-.fin-break-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: 0 20px; }
 .fin-break { list-style: none; margin: 0; padding: 0; }
 .fin-break > li + li { border-top: 1px solid var(--f-border); }
 .fin-break details > summary { list-style: none; cursor: pointer; }
@@ -1116,6 +1115,62 @@ a.fin-break-link:focus-visible { outline: none; box-shadow: var(--f-ring); borde
 [data-slot="4"] { --slot: var(--f-cat-4); } [data-slot="5"] { --slot: var(--f-cat-5); }
 [data-slot="6"] { --slot: var(--f-cat-6); } [data-slot="other"] { --slot: var(--f-cat-other); }
 .fin-slice { fill: var(--slot); }
+
+/* Where the money went (Sankey): nodes and flows take their category's slot colour (income, the cash
+   flow and what was saved in green, money taken from savings in red); hovering a node lights its
+   flows and dims the rest. */
+.fin-sankey-wrap { margin: 4px 0 8px; }
+.fin-sankey { display: block; width: 100%; height: auto; overflow: visible; }
+.fin-sankey [data-tone="pos"] { --slot: var(--f-pos); }
+.fin-sankey [data-tone="neg"] { --slot: var(--f-neg); }
+.fin-sankey-node { fill: var(--slot); cursor: default; }
+.fin-sankey-node[role="link"] { cursor: pointer; }
+.fin-sankey-node:focus-visible { outline: none; stroke: var(--f-text); stroke-width: 2; }
+.fin-sankey-link { fill: var(--slot); opacity: 0.22; transition: opacity 0.12s ease; }
+.fin-sankey-link:hover, .fin-sankey-link.is-lit { opacity: 0.5; }
+.fin-sankey.is-lit .fin-sankey-link:not(.is-lit) { opacity: 0.08; }
+.fin-sankey-label { pointer-events: none; paint-order: stroke; stroke: var(--f-surface); stroke-width: 2.5px; stroke-linejoin: round; }
+.fin-sankey-name { fill: var(--f-text); font: 600 10px var(--font-sans); }
+.fin-sankey-amt { fill: var(--f-muted); font: 9px var(--font-sans); font-variant-numeric: tabular-nums; }
+
+/* Spending against the period before: this period's running total over the last one's (lighter). */
+.fin-compare-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin: 4px 0 12px; }
+.fin-compare-now, .fin-compare-before { display: flex; flex-direction: column; gap: 2px; padding-left: 10px; border-left: 3px solid var(--f-chart-net); }
+.fin-compare-before { border-left-color: var(--f-border-strong); text-align: left; }
+.fin-compare-name { font-size: 13px; color: var(--f-muted); }
+.fin-compare-value { font-size: 20px; font-weight: 650; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.fin-compare-before .fin-compare-value { color: var(--f-muted); }
+.fin-compare-diff { font-size: 13px; font-weight: 500; }
+.fin-compare-cur { fill: none; stroke: var(--f-chart-net); stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
+.fin-compare-prev { fill: none; stroke: var(--f-muted); stroke-width: 1.5; stroke-linejoin: round; opacity: 0.6; }
+.fin-compare-end { fill: var(--f-chart-net); stroke: var(--f-surface); stroke-width: 2; }
+.fin-compare-dot { fill: var(--f-muted); stroke: var(--f-surface); stroke-width: 2; }
+.fin-compare-guide { stroke: var(--f-border-strong); stroke-width: 1; stroke-dasharray: 3 3; }
+.fin-compare-hit { fill: transparent; cursor: crosshair; touch-action: pan-y; }
+
+/* Cash flow rings: income on the outer ring (shades of green by rank), spending
+   on the inner one in its donut colours, the empty track for what a ring falls short of the other; the lists beside. */
+.fin-rings-card { display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 12px 32px; align-items: start; }
+@media (max-width: 52rem) { .fin-rings-card { grid-template-columns: 1fr; } }
+.fin-rings-side { display: flex; flex-direction: column; align-items: center; gap: 8px; position: sticky; top: 16px; }
+.fin-rings-wrap { width: min(260px, 100%); }
+.fin-rings { display: block; width: 100%; height: auto; overflow: visible; }
+.fin-rings-track { fill: none; stroke: var(--f-border); opacity: 0.6; }
+.fin-rings [data-tone="pos"], .fin-rings-lists [data-tone="pos"] { --slot: var(--f-pos); }
+.fin-rings-seg { fill: none; stroke: var(--slot); stroke-linecap: round; stroke-opacity: var(--shade, 1); cursor: pointer; transition: opacity 0.12s ease; }
+.fin-rings-seg:focus-visible { outline: none; stroke-width: 12; }
+.fin-rings.is-lit .fin-rings-seg:not(.is-lit) { opacity: 0.35; }
+.fin-rings-lists .fin-dot[data-tone] { opacity: var(--shade, 1); }
+.fin-rings-cap { fill: var(--f-muted); font: 12px var(--font-sans); }
+.fin-rings-value { fill: var(--f-text); font: 650 22px var(--font-sans); font-variant-numeric: tabular-nums; }
+.fin-rings-note { fill: var(--f-muted); font: 12px var(--font-sans); font-variant-numeric: tabular-nums; }
+.fin-rings-last { fill: var(--f-muted); font: 600 12px var(--font-sans); font-variant-numeric: tabular-nums; }
+.fin-rings-last.fin-pos { fill: var(--f-pos); }
+.fin-rings-last.fin-neg { fill: var(--f-neg); }
+.fin-rings-key { justify-content: center; font-size: 12px; }
+.fin-rings-head { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0 6px; border-bottom: 1px solid var(--f-border);
+  font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--f-muted); }
+.fin-rings-lists .fin-break + .fin-rings-head, .fin-rings-lists .fin-empty + .fin-rings-head { margin-top: 20px; }
 .fin-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--slot, transparent); }
 .fin-break-row--dot { grid-template-columns: 10px minmax(7rem, 1fr) auto 3rem; }
 .fin-break-row--dot.fin-break-child { padding-left: 4px; }

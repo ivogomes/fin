@@ -17,6 +17,7 @@ import {
   parseFrequency, addInterval, occurrences, forecast, scheduledTransactions, advanceSchedule,
   splitsOf, scaleSplits, DIVIDENDS, recurringGroups, suggestSchedules, xirr, lotFlows, returnSummary, findSubscriptions, withMarkedSchedules, timesAYear,
   lastStatementDate, dueAfter, balanceDip, savingsInterest, loanPlan, annuityPayment, loanInterestSoFar, loanTerm, loanRateAt, loanInterestRow, goalProgress,
+  cashflowFlows, previousPeriod, runningSpending,
 } from '../js/model.js';
 
 test('periods: presets relative to today, Monday weeks, granularity', () => {
@@ -1505,4 +1506,46 @@ test('projectValue grows the value and what goes in each year', () => {
   assert.equal(projectValue(0, 120000, 0, 10), 1200000); // no growth: just what goes in
   assert.equal(projectValue(100000, 0, null, 5), 100000);
   assert.equal(projectValue(100000, 10000, 0.05, 0), 100000);
+});
+
+test('cashflowFlows: income into the cash flow, out to spending, subcategories and what was saved', () => {
+  const r = {
+    earning: [{ id: 'sal', amount: 300000, children: [] }, { id: 'free', amount: 50000, children: [] }],
+    spending: [
+      { id: 'home', amount: 150000, children: [{ id: 'rent', amount: 100000 }, { id: 'util', amount: 30000 }] },
+      { id: 'food', amount: 60000, children: [] },
+      { id: 'gone', amount: -5000, children: [] }, // refunds only: left out
+    ],
+  };
+  const f = cashflowFlows(r);
+  const node = (key) => f.nodes.find((n) => n.key === key);
+  assert.equal(node('cash').value, 350000);
+  assert.equal(node('saved').value, 140000);
+  assert.equal(node('deficit'), undefined);
+  assert.equal(node('out:home').slot, '0');
+  assert.equal(node('sub:rent').slot, '0');
+  assert.equal(node('out:gone'), undefined);
+  // What goes into and out of the cash flow balances.
+  const into = f.links.filter((l) => l.to === 'cash').reduce((s, l) => s + l.value, 0);
+  const out = f.links.filter((l) => l.from === 'cash').reduce((s, l) => s + l.value, 0);
+  assert.equal(into, out);
+
+  // More spending than income: the rest comes from savings; small categories join Other.
+  const g = cashflowFlows({ earning: [{ id: 'sal', amount: 1000, children: [] }], spending: [3, 2, 1].map((i) => ({ id: `c${i}`, amount: 1000 * i, children: [] })) }, { top: 2 });
+  assert.equal(g.nodes.find((n) => n.key === 'deficit').value, 5000);
+  assert.equal(g.nodes.find((n) => n.key === 'out:other').value, 1000);
+  assert.equal(g.nodes.find((n) => n.key === 'saved'), undefined);
+  assert.equal(cashflowFlows({ earning: [], spending: [] }), null);
+});
+
+test('previousPeriod: whole months go back by calendar months, other ranges by days', () => {
+  assert.deepEqual(previousPeriod({ from: '2026-12-01', to: '2026-12-31' }), { from: '2026-11-01', to: '2026-11-30' });
+  assert.deepEqual(previousPeriod({ from: '2026-01-01', to: '2026-12-31' }), { from: '2025-01-01', to: '2025-12-31' });
+  assert.deepEqual(previousPeriod({ from: '2026-03-01', to: '2026-03-31' }), { from: '2026-02-01', to: '2026-02-28' });
+  assert.deepEqual(previousPeriod({ from: '2026-11-07', to: '2026-12-06' }), { from: '2026-10-08', to: '2026-11-06' });
+});
+
+test('runningSpending adds up each day, refunds taking away', () => {
+  const daily = [{ date: '2026-12-01', expenses: 1000 }, { date: '2026-12-03', expenses: 500 }, { date: '2026-12-04', expenses: -200 }, { date: '2026-11-30', expenses: 9 }];
+  assert.deepEqual(runningSpending(daily, '2026-12-01', '2026-12-05'), [1000, 1000, 1500, 1300, 1300]);
 });
