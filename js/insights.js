@@ -1019,13 +1019,15 @@ export function sinceYesterday() {
 }
 
 // The Net worth tab of Insights (without the page's heading).
+const NW_DAILY_DAYS = 366;
 export function renderNetWorth() {
   const first = state.accounts.map((a) => totalsOf(a.id).first).filter(Boolean).reduce((min, d) => (d < min ? d : min), today());
   const range = periodRange(insightsPeriod.preset, today(), { from: insightsPeriod.from, to: insightsPeriod.to, first });
   if (range.from > range.to) [range.from, range.to] = [range.to, range.from];
   const to = range.to > today() ? today() : range.to; // the future has no balances yet
   // Each account's running total at each point comes from the database; investments are valued here.
-  const runs = ask('balances_at', { p_dates: historyPoints(range.from, to).ends.map((e) => e.date), p_rates: ratesArg() });
+  // A point a day for up to a year (the app records investments daily), else by week, month or year.
+  const runs = ask('balances_at', { p_dates: historyPoints(range.from, to, { dailyUpTo: NW_DAILY_DAYS }).ends.map((e) => e.date), p_rates: ratesArg() });
   if (!runs) {
     return h('div', { class: 'fin-insights' }, periodControls(range), loader('Working out the history…'));
   }
@@ -1035,7 +1037,7 @@ export function renderNetWorth() {
   const everything = leftOut && netWorthAll;
   const inTotals = (a) => everything || counted(a);
   const hist = netWorthHistory({ ...state, accounts: state.accounts.filter(inTotals), assets: everything ? state.assets : [] }, {
-    from: range.from, to, today: today(), holdingsValue: holdingsValueEUR, rateOf: (c) => latestRate(c) ?? 1, runs: runMap(runs), estimate: estimateOpts,
+    from: range.from, to, today: today(), holdingsValue: holdingsValueEUR, rateOf: (c) => latestRate(c) ?? 1, runs: runMap(runs), estimate: estimateOpts, dailyUpTo: NW_DAILY_DAYS,
   });
   // Net worth (or, counting everything, total worth) and what's within reach (without pensions and
   // retirement savings, locked away until later, and without any assets counted), both from the same

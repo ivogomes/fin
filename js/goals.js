@@ -1,13 +1,15 @@
 // Savings goals (Insights → Goals): something to save for, a target in EUR (by a date, or whenever),
 // and the accounts put toward it. Each shows how far along it is, when it's reached at the pace of
-// what's scheduled into those accounts every month, and, with a date, what it takes a month to make it.
+// what's scheduled into those accounts every month (investments also growing at their return so
+// far), what's expected by its date, and, with a date, what it takes a month to make it.
 
 import { today } from './market.js';
-import { convert, goalProgress, isLocked, newId, scheduledEffect, timesAYear, toMinor } from './model.js';
+import { convert, goalProgress, goalProjection, isLocked, newId, returnSummary, scheduledEffect, timesAYear, toMinor } from './model.js';
 import { missingTables } from './store.js';
 import { accountValue, render, state, undoable } from './app.js';
+import { returnFlows, transactionsLoaded } from './insights.js';
 import {
-  button, dialog, field, fullDate, h, iconButton, input, latestRate, money, monthLabel,
+  button, dialog, field, fullDate, h, iconButton, input, latestRate, money, monthLabel, num,
 } from './ui.js';
 
 // Accounts that can hold savings (not cards or loans, which are owed).
@@ -18,17 +20,53 @@ const inEur = (a, minor) => convert(minor, latestRate(a.currency) ?? 1);
 const usableBy = (a, date) => !isLocked(a, date || today());
 const lockedText = (a) => (a.unlocksOn ? `locked until ${fullDate(a.unlocksOn)}` : 'a pension, locked until you set when it’s available');
 
+// An investment account's return so far, a year (money-weighted), or null under a year of history.
+const yearlyReturn = (a) => {
+  const dividends = state.transactions.filter((t) => t.kind === 'dividend' && t.date <= today());
+  return returnSummary(returnFlows([a], dividends)).annual;
+};
+
 // What's in a goal's accounts today, and what goes into them a month from what's scheduled (in EUR;
-// a transfer between two of them counts as nothing).
+// a transfer between two of them counts as nothing). With investment accounts that have a year of
+// history, they also grow at their return so far: `growing` lists them ({ a, rate }), and when it's
+// reached, what's expected by its date and what it takes a month come from that (goalProjection).
 export function goalFigures(g) {
   const chosen = state.accounts.filter((a) => g.accountIds.includes(a.id));
   const accounts = chosen.filter((a) => usableBy(a, g.targetDate));
   const lockedOut = chosen.filter((a) => !usableBy(a, g.targetDate));
-  const saved = accounts.reduce((sum, a) => sum + inEur(a, accountValue(a)), 0);
+  const valueOf = (a) => inEur(a, accountValue(a));
+  const saved = accounts.reduce((sum, a) => sum + valueOf(a), 0);
   const now = today();
-  const monthly = Math.round(state.schedules.filter((s) => !s.endDate || s.endDate >= now)
-    .reduce((sum, s) => sum + accounts.reduce((acc, a) => acc + inEur(a, scheduledEffect(s, a.id)), 0) * (timesAYear(s) / 12), 0));
-  return { accounts, lockedOut, saved, monthly, ...goalProgress({ saved, target: g.target, monthly, targetDate: g.targetDate }, now) };
+  const live = state.schedules.filter((s) => !s.endDate || s.endDate >= now);
+  // What goes into each account a month (a transfer between two of them counts as nothing).
+  const intoEach = (a) => live.reduce((sum, s) => sum + inEur(a, scheduledEffect(s, a.id)) * (timesAYear(s) / 12), 0);
+  const monthly = Math.round(accounts.reduce((sum, a) => sum + intoEach(a), 0));
+  const plain = goalProgress({ saved, target: g.target, monthly, targetDate: g.targetDate }, now);
+  const investing = accounts.filter((a) => a.type === 'investment');
+  // Their return needs the dividends; until they've loaded, the goal shows without growth.
+  const growing = investing.length && transactionsLoaded('dividends', '&kind=eq.dividend')
+    ? investing.map((a) => ({ a, rate: yearlyReturn(a) })).filter((x) => x.rate != null && valueOf(x.a) > 0)
+    : [];
+  const base = { accounts, lockedOut, saved, monthly, growing, expected: null, ...plain };
+  if (!growing.length || plain.left === 0) return base;
+  const grows = new Set(growing.map((x) => x.a.id));
+  const rest = accounts.filter((a) => !grows.has(a.id));
+  const p = goalProjection({
+    cash: rest.reduce((sum, a) => sum + valueOf(a), 0),
+    cashMonthly: rest.reduce((sum, a) => sum + intoEach(a), 0),
+    investments: growing.map(({ a, rate }) => ({ value: valueOf(a), rate, monthly: intoEach(a) })),
+    target: g.target, targetDate: g.targetDate,
+  }, now);
+  // Short of the target by its date: what's missing, spread over the months left, on top of now.
+  const months = g.targetDate
+    ? (Number(g.targetDate.slice(0, 4)) - Number(now.slice(0, 4))) * 12 + Number(g.targetDate.slice(5, 7)) - Number(now.slice(5, 7))
+    : 0;
+  const missing = p.expected != null ? Math.max(0, g.target - p.expected) : null;
+  return {
+    ...base, expected: p.expected, reachBy: p.reachBy,
+    needed: missing == null ? plain.needed : monthly + Math.ceil(missing / Math.max(1, months)),
+    onTrack: g.targetDate ? p.reachBy != null && p.reachBy <= g.targetDate : null,
+  };
 }
 
 export function renderGoals() {
@@ -50,10 +88,20 @@ function goalCard(g) {
   const headId = `goal-${g.id}`;
   const bar = h('span', { class: 'fin-usage-bar', 'data-level': f.left === 0 ? 'done' : 'ok' });
   bar.style.setProperty('--used', `${pct}%`);
+  // With investments growing, the pace counts their growth as well as what goes in.
+  const growth = f.growing.length > 0;
+  const rates = f.growing.map(({ a, rate }) => `${a.name} ${rate >= 0 ? '+' : ''}${num(rate * 100)}%`).join(', ');
   const pace = f.left === 0 ? 'Reached.'
-    : f.monthly > 0 ? `At ${money(f.monthly, 'EUR')} a month going in (from what’s scheduled), reached in ${monthLabel(f.reachBy.slice(0, 7))}.`
-      : f.monthly < 0 ? `More is scheduled out of these accounts than into them (${money(-f.monthly, 'EUR')} a month), so it isn’t getting closer.`
-        : 'Nothing is scheduled into these accounts each month. Schedule a transfer to see when you’d reach it.';
+    : growth ? (f.reachBy
+      ? `${f.monthly > 0 ? `At ${money(f.monthly, 'EUR')} a month going in (from what’s scheduled) and` : 'With'} investments growing as they have so far, reached in ${monthLabel(f.reachBy.slice(0, 7))}.`
+      : 'At this pace, with investments growing as they have so far, it isn’t reached within 50 years.')
+      : f.monthly > 0 ? `At ${money(f.monthly, 'EUR')} a month going in (from what’s scheduled), reached in ${monthLabel(f.reachBy.slice(0, 7))}.`
+        : f.monthly < 0 ? `More is scheduled out of these accounts than into them (${money(-f.monthly, 'EUR')} a month), so it isn’t getting closer.`
+          : 'Nothing is scheduled into these accounts each month. Schedule a transfer to see when you’d reach it.';
+  const expected = growth && f.expected != null && h('p', { class: 'fin-goal-expected' },
+    h('span', { class: 'fin-muted' }, `Expected by ${fullDate(g.targetDate)}: `),
+    h('strong', { class: 'fin-num' }, `≈ ${money(f.expected, 'EUR')}`),
+    h('span', { class: 'fin-stat-note' }, ` · investments growing at their yearly return so far (${rates})`));
   const byDate = g.targetDate && f.left > 0 && (f.onTrack
     ? `On track for ${fullDate(g.targetDate)}.`
     : `To make it by ${fullDate(g.targetDate)}: ${money(f.needed, 'EUR')} a month${f.monthly > 0 ? `, ${money(f.needed - f.monthly, 'EUR')} more than now` : ''}.`);
@@ -75,7 +123,9 @@ function goalCard(g) {
         class: 'fin-usage', role: 'progressbar', 'aria-label': `${g.name}: saved`,
         'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(pct),
       }, bar),
+      expected,
       h('p', { class: 'fin-stat-note fin-goal-pace' }, pace),
+      growth && !expected && h('p', { class: 'fin-stat-note fin-goal-pace' }, `Investments growing at their yearly return so far: ${rates}.`),
       f.lockedOut.length > 0 && h('p', { class: 'fin-stat-note fin-goal-pace' },
         `Not counted: ${f.lockedOut.map((a) => `${a.name} (${lockedText(a)})`).join(', ')}${g.targetDate ? ', after the goal’s date' : ''}.`),
       byDate && h('p', { class: `fin-stat-note fin-goal-pace ${f.onTrack ? '' : 'fin-goal-behind'}` }, byDate)));

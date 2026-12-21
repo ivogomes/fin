@@ -17,7 +17,7 @@ import {
   parseFrequency, addInterval, occurrences, forecast, scheduledTransactions, advanceSchedule,
   splitsOf, scaleSplits, DIVIDENDS, recurringGroups, suggestSchedules, xirr, lotFlows, returnSummary, findSubscriptions, withMarkedSchedules, timesAYear,
   lastStatementDate, dueAfter, balanceDip, savingsInterest, loanPlan, annuityPayment, loanInterestSoFar, loanTerm, loanRateAt, loanInterestRow, goalProgress,
-  cashflowFlows, previousPeriod, runningSpending,
+  cashflowFlows, previousPeriod, runningSpending, goalProjection,
 } from '../js/model.js';
 
 test('periods: presets relative to today, Monday weeks, granularity', () => {
@@ -822,6 +822,15 @@ test('account runs: EUR totals at each date and the last date, as the database g
   assert.equal(ends.at(-1).date, '2026-03-15');
 });
 
+test('historyPoints: a point a day up to dailyUpTo days', () => {
+  const year = historyPoints('2026-01-01', '2026-12-31', { dailyUpTo: 366 });
+  assert.equal(year.unit, 'day');
+  assert.equal(year.ends.length, 365);
+  assert.equal(year.ends.at(-1).date, '2026-12-31');
+  assert.equal(historyPoints('2025-01-01', '2026-12-31', { dailyUpTo: 366 }).unit, 'month');
+  assert.equal(historyPoints('2026-01-01', '2026-12-31').unit, 'month');
+});
+
 test('fund movements list (pension fund export) → lots of one holding, priced by hand', () => {
   const rows = [
     ['Data', 'Carteira', 'Classe', 'Fundo', 'Operação', 'Nº UPs', 'Valor UP', 'Valor', 'Saldo Ups', 'Valorização', ''],
@@ -1548,4 +1557,17 @@ test('previousPeriod: whole months go back by calendar months, other ranges by d
 test('runningSpending adds up each day, refunds taking away', () => {
   const daily = [{ date: '2026-12-01', expenses: 1000 }, { date: '2026-12-03', expenses: 500 }, { date: '2026-12-04', expenses: -200 }, { date: '2026-11-30', expenses: 9 }];
   assert.deepEqual(runningSpending(daily, '2026-12-01', '2026-12-05'), [1000, 1000, 1500, 1300, 1300]);
+});
+
+test('goalProjection: investments grow at their rate, cash only by what goes in', () => {
+  // No growth: the same as goalProgress (14 months of 500.00 to cover 7,000.00).
+  const flat = goalProjection({ cash: 300000, cashMonthly: 50000, target: 1000000, targetDate: '2027-06-30' }, '2026-11-05');
+  assert.equal(flat.reachBy, '2028-01-05');
+  assert.equal(flat.expected, 300000 + 7 * 50000);
+  // 10,000.00 invested at 12% a year with nothing going in: about 10,000 × 1.12 a year on.
+  const grown = goalProjection({ cash: 0, investments: [{ value: 1000000, rate: 0.12, monthly: 0 }], target: 1120000, targetDate: '2027-11-30' }, '2026-11-05');
+  assert.equal(grown.expected, 1120000);
+  assert.equal(grown.reachBy, '2027-11-05');
+  assert.equal(goalProjection({ cash: 0, target: 100 }, '2026-11-05').reachBy, null);
+  assert.equal(goalProjection({ cash: 200, target: 100 }, '2026-11-05').reachBy, '2026-11-05');
 });

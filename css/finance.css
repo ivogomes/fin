@@ -2227,6 +2227,7 @@ label > .fin-flag { margin-right: 6px; }
 .fin-goals-actions { justify-content: flex-end; margin-bottom: 16px; }
 .fin-goal-figures { margin: 0; font-size: 15px; }
 .fin-goal-figures strong { font-size: 20px; font-weight: 650; }
+.fin-goal-expected { margin: 10px 0 0; font-size: 14px; }
 .fin-goal-pace { margin-top: 8px; }
 .fin-goal-behind { color: var(--f-text); font-weight: 500; }
 .fin-goal-accounts { display: grid; gap: 6px; }

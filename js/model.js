@@ -355,6 +355,31 @@ export function goalProgress({ saved, target, monthly = 0, targetDate = null }, 
   return { share, left, reachBy, needed, onTrack: targetDate ? left === 0 || (reachBy != null && reachBy <= targetDate) : null };
 }
 
+// A goal with investments: month by month, `cash` grows only by `cashMonthly` going in, and each of
+// `investments` ({ value, rate, monthly }: rate a year, 0.05 = 5%, null for none) also grows at its
+// rate. `reachBy`: the first month the whole reaches `target` (null if not within 50 years, or
+// `today` when it already has). `expected`: the whole by `targetDate`, counted in whole months as
+// goalProgress does. Cents in, cents out.
+export function goalProjection({ cash, cashMonthly = 0, investments = [], target, targetDate = null }, today) {
+  const step = (n) => addInterval(today, { every: n, unit: 'month' }, Number(today.slice(8, 10)));
+  const growth = investments.map((x) => (1 + (x.rate ?? 0)) ** (1 / 12));
+  let c = cash;
+  let inv = investments.map((x) => x.value);
+  const total = () => c + inv.reduce((sum, v) => sum + v, 0);
+  const months = targetDate
+    ? (Number(targetDate.slice(0, 4)) - Number(today.slice(0, 4))) * 12 + Number(targetDate.slice(5, 7)) - Number(today.slice(5, 7))
+    : 0;
+  let reachBy = total() >= target ? today : null;
+  let expected = targetDate && months <= 0 ? Math.round(total()) : null;
+  for (let n = 1; n <= Math.max(600, months) && (reachBy == null || expected == null && targetDate); n += 1) {
+    c += cashMonthly;
+    inv = inv.map((v, i) => v * growth[i] + investments[i].monthly);
+    if (reachBy == null && total() >= target) reachBy = step(n);
+    if (n === months) expected = Math.round(total());
+  }
+  return { reachBy, expected };
+}
+
 // ── Budgets ──────────────────────────────────────────────────────────────────
 // Envelope budgeting. A budget is an envelope for a category: { id, categoryId, amount (EUR minor
 // units assigned a month by default), assigned ({ 'YYYY-MM': amount } for months set otherwise),
@@ -1870,9 +1895,11 @@ function bucketEnd(key, unit, to) {
 //   by then; without, what was put in (its transactions), as there's no price history.
 // `snapshots` are { date, values: { accountId: EUR minor units } }.
 // The points of a history from `from` to `to`: a bucket (day, week, month or year, by the length)
-// and the date it ends, the last one cut at `to`.
-export function historyPoints(from, to) {
-  const unit = granularity(from, to);
+// and the date it ends, the last one cut at `to`. `dailyUpTo`: a range of up to that many days gets
+// a point a day whatever its length (net worth: a year).
+export function historyPoints(from, to, { dailyUpTo = 0 } = {}) {
+  const days = (utc(to) - utc(from)) / 864e5 + 1;
+  const unit = days <= dailyUpTo ? 'day' : granularity(from, to);
   const ends = [];
   for (let k = bucketOf(from, unit), guard = 0; k <= bucketOf(to, unit) && guard < 400; k = nextBucket(k, unit), guard += 1) {
     ends.push({ key: k, date: bucketEnd(k, unit, to) });
@@ -1904,8 +1931,8 @@ export function accountRuns(accounts, transactions, dates, rateOf = () => 1, { s
 // value is what was put in by then plus a gain growing evenly from the first transaction to today's.
 // `estimated` in the answer says whether any point was worked out that way. `assets` (when counting
 // everything) add their value at each point, in `assets` and in the total.
-export function netWorthHistory({ accounts, transactions = [], snapshots = [], holdings = [], lots = [], assets = [] }, { from, to, today, holdingsValue, rateOf = () => 1, runs = null, estimate = null }) {
-  const { unit, ends } = historyPoints(from, to);
+export function netWorthHistory({ accounts, transactions = [], snapshots = [], holdings = [], lots = [], assets = [] }, { from, to, today, holdingsValue, rateOf = () => 1, runs = null, estimate = null, dailyUpTo = 0 }) {
+  const { unit, ends } = historyPoints(from, to, { dailyUpTo });
   const accountRun = runs ?? accountRuns(accounts, transactions, ends.map((e) => e.date), rateOf);
   const snaps = [...snapshots].sort((a, b) => a.date.localeCompare(b.date));
   const firstSnapshot = snaps[0]?.date ?? null;
