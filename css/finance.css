@@ -474,6 +474,7 @@ nav .fin-account { padding-left: 12px; }
   margin: 24px 0 0;
 }
 .fin-stats > div {
+  min-width: 0;
   padding: 16px 18px;
   background: var(--f-surface);
   border: 1px solid var(--f-border);
@@ -493,7 +494,9 @@ nav .fin-account { padding-left: 12px; }
 .fin-stat-key.is-low dd { color: var(--f-warn); }
 .fin-stats > .fin-stat-key dd { font-size: 30px; }
 .fin-stats dt { font-size: 13px; color: var(--f-muted); }
-.fin-stats dd { margin: 4px 0 0; font-size: 26px; font-weight: 650; letter-spacing: -0.02em; }
+/* One line; a figure too wide for its card is made smaller to fit (fitLayout in ui.js). */
+.fin-stats dd { margin: 4px 0 0; font-size: 26px; font-weight: 650; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fin-stat-note { overflow-wrap: anywhere; }
 
 /* ── Buttons ──────────────────────────────────────────── */
 .fin-btn {
@@ -998,13 +1001,21 @@ input.fin-cat-add:focus { width: 10rem; border-style: solid; border-color: var(-
 .fin-kind .fin-icon { width: 15px; height: 15px; }
 
 /* ── Account view tabs ────────────────────────────────── */
-.fin-tabs { display: flex; gap: 4px; margin: 28px 0 0; border-bottom: 1px solid var(--f-border); }
+/* Wider than the screen (phones): the row scrolls sideways, without a scrollbar; fitLayout brings the
+   picked tab into view. The line under them is a shadow so the scrolling box doesn't clip the
+   picked tab's underline. */
+.fin-tabs {
+  display: flex; gap: 4px; margin: 28px 0 0; box-shadow: inset 0 -1px 0 var(--f-border);
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.fin-tabs::-webkit-scrollbar { display: none; }
 .fin-tab {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 7px;
-  margin-bottom: -1px;
   padding: 10px 14px;
+  white-space: nowrap;
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
@@ -1703,7 +1714,7 @@ a.fin-break-link:focus-visible { outline: none; box-shadow: var(--f-ring); borde
 .fin-cats .fin-link-sm { align-self: center; }
 
 /* Small segmented choice inside a card (allocation by holding or currency). */
-.fin-tabs.fin-tabs-sm { margin: 0; border-bottom: 0; }
+.fin-tabs.fin-tabs-sm { margin: 0; box-shadow: none; }
 .fin-tabs-sm .fin-tab { padding: 4px 10px; font-size: 13px; }
 /* Net worth: Count everything (also what's left out of totals), under the period. */
 .fin-nw-all { margin-top: 14px; }

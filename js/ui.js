@@ -301,3 +301,22 @@ export const monthLabel = (ym) => new Date(`${ym}-01T00:00:00`).toLocaleDateStri
 export const setHueOrder = (v) => { hueOrder = v; };
 export const setHideAmountsValue = (v) => { hideAmounts = v; };
 export const setNumberFormat = (v) => { numberFormat = v; };
+
+// After drawing: a highlight card's figure too wide for its card is made smaller until it fits (the
+// others keep their size), and a row of tabs wider than the screen scrolls to show the one picked.
+export function fitLayout(root = document) {
+  for (const dd of root.querySelectorAll('.fin-stats dd')) {
+    dd.style.fontSize = '';
+    if (dd.scrollWidth <= dd.clientWidth) continue;
+    const size = parseFloat(getComputedStyle(dd).fontSize);
+    dd.style.fontSize = `${Math.max(12, Math.floor((size * dd.clientWidth) / dd.scrollWidth))}px`;
+  }
+  for (const tabs of root.querySelectorAll('.fin-tabs')) {
+    const on = tabs.querySelector('[aria-pressed="true"]');
+    if (!on || tabs.scrollWidth <= tabs.clientWidth) continue;
+    const left = on.getBoundingClientRect().left - tabs.getBoundingClientRect().left + tabs.scrollLeft;
+    if (left < tabs.scrollLeft || left + on.offsetWidth > tabs.scrollLeft + tabs.clientWidth) {
+      tabs.scrollLeft = left - (tabs.clientWidth - on.offsetWidth) / 2;
+    }
+  }
+}

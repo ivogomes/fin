@@ -27,7 +27,7 @@ import {
   setIouByTx,
 } from './transactions.js';
 import {
-  FIN_SHAPE, button, field, h, hideAmounts, icon, input, isPhone, latestRate, main, money,
+  FIN_SHAPE, button, field, fitLayout, h, hideAmounts, icon, input, isPhone, latestRate, main, money,
   pageLoader, readPref, say, setHideAmountsValue, setHueOrder, side, svgEl, tone, wavePath,
   writePref,
 } from './ui.js';
@@ -649,6 +649,7 @@ export function render(focusKey) {
           : view.name === 'assets' ? renderAssets()
         : view.name === 'account' && isPhone() && !view.id ? accountsPage()
         : current ? h('div', {}, backToAccounts(), renderAccount(current)) : renderWelcome());
+  fitLayout(main);
   // The address follows what's shown (an account, a settings page…), so reloading stays there.
   shownView = view;
   const url = urlOf(view);
@@ -982,6 +983,11 @@ document.addEventListener('mousedown', closeMoreOutside);
 document.addEventListener('focusin', closeMoreOutside);
 // Turning the phone (or resizing the window) across the phone width switches layouts.
 matchMedia('(max-width: 52rem)').addEventListener('change', () => { if (state) render(); });
+// Figures and tabs fitted again when the window changes size (fitLayout).
+let fitFrame = 0;
+addEventListener('resize', () => { cancelAnimationFrame(fitFrame); fitFrame = requestAnimationFrame(() => fitLayout(main)); });
+// And once the web fonts have loaded, which changes how wide the figures are.
+document.fonts?.ready.then(() => fitLayout(main));
 
 // Pull to refresh, in the installed app on a touch screen (browsers have their own): pulling down
 // from the top of the page reloads it, sending what's waiting to be saved first. A circle follows
