@@ -355,11 +355,32 @@ export function goalProgress({ saved, target, monthly = 0, targetDate = null }, 
   return { share, left, reachBy, needed, onTrack: targetDate ? left === 0 || (reachBy != null && reachBy <= targetDate) : null };
 }
 
+// The last days of the `count` whole months before `today`'s, and of the month before them: the
+// points to measure each of those months between (oldest first, count + 1 dates).
+export function lastMonthEnds(today, count) {
+  const ym = today.slice(0, 7);
+  return Array.from({ length: count + 1 }, (_, i) => {
+    const [y, m] = addMonths(ym, i - count).split('-').map(Number);
+    return iso(new Date(Date.UTC(y, m - 1, 0)));
+  });
+}
+
+// What went into an account a month on average, from its running total at those month ends
+// (`values`, from balances_at: money in and out, not market changes), over the whole months after its
+// first transaction (`first`; the month it started in is left out), at most all of them. Null when
+// it has no whole month yet.
+export function monthlyAverage(values, dates, first) {
+  const months = first ? dates.slice(0, -1).filter((d) => d >= first).length : 0;
+  if (!months || values.length !== dates.length) return null;
+  return Math.round((values.at(-1) - values[values.length - 1 - months]) / months);
+}
+
 // A goal with investments: month by month, `cash` grows only by `cashMonthly` going in, and each of
 // `investments` ({ value, rate, monthly }: rate a year, 0.05 = 5%, null for none) also grows at its
 // rate. `reachBy`: the first month the whole reaches `target` (null if not within 50 years, or
 // `today` when it already has). `expected`: the whole by `targetDate`, counted in whole months as
-// goalProgress does. Cents in, cents out.
+// goalProgress does. `path`: the whole at the end of each month from now (path[0] is a month on),
+// until both are known. Cents in, cents out.
 export function goalProjection({ cash, cashMonthly = 0, investments = [], target, targetDate = null }, today) {
   const step = (n) => addInterval(today, { every: n, unit: 'month' }, Number(today.slice(8, 10)));
   const growth = investments.map((x) => (1 + (x.rate ?? 0)) ** (1 / 12));
@@ -371,13 +392,15 @@ export function goalProjection({ cash, cashMonthly = 0, investments = [], target
     : 0;
   let reachBy = total() >= target ? today : null;
   let expected = targetDate && months <= 0 ? Math.round(total()) : null;
+  const path = [];
   for (let n = 1; n <= Math.max(600, months) && (reachBy == null || expected == null && targetDate); n += 1) {
     c += cashMonthly;
     inv = inv.map((v, i) => v * growth[i] + investments[i].monthly);
+    path.push(Math.round(total()));
     if (reachBy == null && total() >= target) reachBy = step(n);
     if (n === months) expected = Math.round(total());
   }
-  return { reachBy, expected };
+  return { reachBy, expected, path };
 }
 
 // ── Budgets ──────────────────────────────────────────────────────────────────

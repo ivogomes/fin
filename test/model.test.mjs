@@ -17,7 +17,7 @@ import {
   parseFrequency, addInterval, occurrences, forecast, scheduledTransactions, advanceSchedule,
   splitsOf, scaleSplits, DIVIDENDS, recurringGroups, suggestSchedules, xirr, lotFlows, returnSummary, findSubscriptions, withMarkedSchedules, timesAYear,
   lastStatementDate, dueAfter, balanceDip, savingsInterest, loanPlan, annuityPayment, loanInterestSoFar, loanTerm, loanRateAt, loanInterestRow, goalProgress,
-  cashflowFlows, previousPeriod, runningSpending, goalProjection,
+  cashflowFlows, previousPeriod, runningSpending, goalProjection, lastMonthEnds, monthlyAverage,
 } from '../js/model.js';
 
 test('periods: presets relative to today, Monday weeks, granularity', () => {
@@ -1564,10 +1564,23 @@ test('goalProjection: investments grow at their rate, cash only by what goes in'
   const flat = goalProjection({ cash: 300000, cashMonthly: 50000, target: 1000000, targetDate: '2027-06-30' }, '2026-11-05');
   assert.equal(flat.reachBy, '2028-01-05');
   assert.equal(flat.expected, 300000 + 7 * 50000);
+  assert.deepEqual(flat.path.slice(0, 2), [350000, 400000]);
+  assert.equal(flat.path.length, 14); // until it's reached, in January 2028
   // 10,000.00 invested at 12% a year with nothing going in: about 10,000 × 1.12 a year on.
   const grown = goalProjection({ cash: 0, investments: [{ value: 1000000, rate: 0.12, monthly: 0 }], target: 1120000, targetDate: '2027-11-30' }, '2026-11-05');
   assert.equal(grown.expected, 1120000);
   assert.equal(grown.reachBy, '2027-11-05');
   assert.equal(goalProjection({ cash: 0, target: 100 }, '2026-11-05').reachBy, null);
   assert.equal(goalProjection({ cash: 200, target: 100 }, '2026-11-05').reachBy, '2026-11-05');
+});
+
+test('lastMonthEnds and monthlyAverage: what went in a month over the last whole months', () => {
+  const dates = lastMonthEnds('2026-12-26', 6);
+  assert.deepEqual(dates, ['2026-05-31', '2026-06-30', '2026-07-31', '2026-08-31', '2026-09-30', '2026-10-31', '2026-11-30']);
+  assert.deepEqual(lastMonthEnds('2026-01-10', 1), ['2025-11-30', '2025-12-31']);
+  const values = [1000, 1500, 1200, 2000, 2600, 2600, 4000];
+  assert.equal(monthlyAverage(values, dates, '2020-01-01'), 500); // 3,000 over 6 months
+  assert.equal(monthlyAverage(values, dates, '2026-09-15'), 700); // started in September: October and November, 1,400 over 2
+  assert.equal(monthlyAverage(values, dates, '2026-11-15'), null); // no whole month yet
+  assert.equal(monthlyAverage(values, dates, null), null);
 });
