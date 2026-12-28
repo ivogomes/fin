@@ -3,6 +3,7 @@
 import {
   categoriesOf, categorize, defaultState, findDuplicates, findTransferPairs, mergeCategory, newId, normalize,
   sortedCategories, splitsOf,
+  CATEGORY_ICONS, categoryIcon,
 } from './model.js';
 import { today } from './market.js';
 import { clearTables, persist, transactionsComplete } from './store.js';
@@ -17,6 +18,7 @@ import { accountName, catChips, needEverything } from './transactions.js';
 import {
   NUMBER_FORMATS, button, isPhone, catLabel, catOptions, category, field, h, hideAmounts, icon, input,
   numberFormat, say, select, setNumberFormat, shortDate, signed, writePref,
+  catIcon, hueOf, infoNote,
 } from './ui.js';
 
 // ── main: settings ───────────────────────────────────────────────────────────
@@ -92,7 +94,7 @@ export function accountSection() {
   return h('section', { class: 'fin-card fin-pad', 'aria-labelledby': 'settings-h' },
     h('div', { class: 'fin-me-who fin-me-who--page' }, avatar(p, 48),
       h('div', { class: 'fin-me-names' }, p.name && h('strong', {}, p.name), h('span', { class: p.name ? 'fin-sub' : '' }, p.email ? ['Signed in as ', p.email] : 'Signed in'))),
-    h('p', { class: 'fin-hint' }, 'Your data is saved to your account and loads on any device where you sign in with this email, or with Google using the same address.'),
+    h('p', { class: 'fin-hint' }, 'Saved to your account: sign in with this email, or with Google on the same address, to see it on any device.'),
     // Saved as it's changed; the PPR deduction's limit goes by age.
     h('div', { class: 'fin-grid fin-mt' }, field('Year you were born', input({
       type: 'number', min: '1900', max: today().slice(0, 4), step: '1', inputmode: 'numeric', 'data-key': 'birth-year',
@@ -154,7 +156,7 @@ export function rulesSection() {
       h('button', { type: 'submit', class: 'fin-btn btn-primary' }, 'Add rule')));
   return manageLayout(addForm, h('section', { class: 'fin-card fin-pad', 'aria-labelledby': 'rules-h' },
     h('h3', { id: 'rules-h', class: 'fin-label' }, `Rules (${state.rules.length})`),
-    h('p', { class: 'fin-hint' }, 'Checked top to bottom. The first rule that matches the description sets the category. Case and accents are ignored.'),
+    h('p', { class: 'fin-hint' }, 'Checked top to bottom: the first match sets the category. Case and accents don’t matter.'),
     state.rules.length === 0 ? h('p', { class: 'fin-empty' }, 'No rules yet.') :
       h('ol', { class: 'fin-rules' }, state.rules.map((r, i) => (editingRuleId === r.id ? editRow(r) : h('li', {},
         h('span', {}, `If description ${matchLabel[r.match]} `, h('strong', {}, `“${r.pattern}”`), ' → ', catLabel(r.categoryId) || 'Unknown'),
@@ -195,7 +197,7 @@ export function marketSection() {
         await refreshPrices(state.holdings.filter((x) => !x.manual));
       },
     },
-      h('p', { class: 'fin-hint' }, 'The keys are free and saved with your account, so they work on every device. Prices refresh once a day when you open the page.'),
+      h('p', { class: 'fin-hint' }, 'Free, and saved with your account. Prices refresh once a day.'),
       h('div', { class: 'fin-grid' },
         field('Twelve Data API key', key, 'From twelvedata.com. Search, and prices for US listings.'),
         field('Alpha Vantage API key', avKey, 'From alphavantage.co. Prices for Xetra, London and other non-US listings, which Twelve Data’s free plan excludes. 25 lookups a day.'),
@@ -234,13 +236,13 @@ export function displaySection() {
       h('span', {}, label, h('span', { class: 'fin-sub' }, note)))));
   return h('section', { class: 'fin-card fin-pad', 'aria-labelledby': 'settings-h' },
     h('h3', { id: 'theme-h', class: 'fin-label' }, 'Appearance'),
-    h('p', { class: 'fin-hint' }, 'Light, dark, or the same as your device. Saved in this browser.'),
+    h('p', { class: 'fin-hint' }, 'Saved in this browser.'),
     theme,
     h('h3', { id: 'fmt-h', class: 'fin-label fin-mt' }, 'Number format'),
-    h('p', { class: 'fin-hint' }, 'How amounts, units and percentages are written everywhere in Fin. Saved in this browser. Exports keep plain numbers (1234.56) so spreadsheets read them.'),
+    h('p', { class: 'fin-hint' }, 'How numbers are written in Fin. Saved in this browser; exports keep plain numbers.'),
     fmt,
     h('h3', { class: 'fin-label fin-mt' }, 'Hide amounts'),
-    h('p', { class: 'fin-hint' }, 'To show Fin to someone without showing your money: the eye in the header, or Alt+H (Option+H on a Mac).'),
+    h('p', { class: 'fin-hint' }, 'The eye in the header, or Alt+H (Option+H on a Mac).'),
     h('label', { class: 'fin-switch' },
       h('input', { type: 'checkbox', role: 'switch', checked: hideAmounts, 'data-key': 'hide-switch', onchange: (e) => setHideAmounts(e.target.checked) }),
       h('span', { class: 'fin-switch-track', 'aria-hidden': 'true' }), 'Hide amounts'));
@@ -296,7 +298,7 @@ export function linkTransfersSection() {
   const accName = (id) => state.accounts.find((a) => a.id === id)?.name ?? '';
   return h('section', { class: 'fin-card fin-pad', 'aria-labelledby': 'link-h' },
     h('h3', { id: 'link-h', class: 'fin-label', tabindex: '-1', 'data-key': 'link-h' }, 'Link transfers'),
-    h('p', { class: 'fin-hint' }, 'Finds pairs of transactions on the same date with the same description and opposite amounts in two different accounts, and turns each pair into one transfer.'),
+    h('p', { class: 'fin-hint' }, 'Turns pairs of transactions in two accounts (same date and description, opposite amounts) into transfers.'),
     pairs.length === 0
       ? h('p', { class: 'fin-empty' }, 'No unlinked transfers found.')
       : [
@@ -355,7 +357,8 @@ export function duplicatesSection() {
   };
   return h('section', { class: 'fin-card fin-pad', 'aria-labelledby': 'dup-h' },
     h('h3', { id: 'dup-h', class: 'fin-label', tabindex: '-1', 'data-key': 'dup-h' }, 'Duplicates'),
-    h('p', { class: 'fin-hint' }, 'Transactions that look like the same one entered twice, as after importing a file again: same account, same day, same type, same amount and description (numbers in it, like card or reference numbers, aside). Pick the copy to keep; the one with categories, a memo or links comes first. Deleting one side of a transfer deletes its other side too.'),
+    h('p', { class: 'fin-hint' }, 'Transactions that look entered twice. Pick the copy to keep.'),
+    infoNote('How they’re found', 'Same account, day, type, amount and description (numbers in it, like card or reference numbers, aside), as after importing a file again. The copy with categories, a memo or links comes first. Deleting one side of a transfer deletes its other side too.'),
     groups.length === 0
       ? h('p', { class: 'fin-empty' }, 'No duplicates found.')
       : [
@@ -448,6 +451,16 @@ export function categoriesSection() {
       const name = input({ type: 'text', required: true, value: c.name, 'data-key': 'cat-edit-name' });
       const hasKids = childrenOf(c.id).length > 0;
       const parent = select(topOptions(c.id), c.parentId ?? '', { disabled: hasKids });
+      // Its icon: Auto (guessed from the name, else its parent's), or one picked. Radio buttons, as tiles.
+      const auto = categoryIcon({ ...c, icon: null }, state.categories);
+      const iconPick = h('fieldset', { class: 'fin-icon-pick' },
+        h('legend', { class: 'fin-field-label' }, 'Icon'),
+        h('div', { class: 'fin-icon-grid' },
+          [['', `Auto (${CATEGORY_ICONS.find(([k]) => k === auto)?.[1] ?? 'Other'})`, auto], ...CATEGORY_ICONS.map(([k, label]) => [k, label, k])]
+            .map(([value, label, k]) => h('label', { class: `fin-icon-opt${value ? '' : ' is-auto'}`, title: label },
+              h('input', { type: 'radio', name: 'cat-icon', value, checked: (c.icon ?? '') === value }),
+              h('span', { class: 'fin-cat-icon', 'data-hue': hueOf(c.id) }, icon(`cat-${k}`)),
+              value ? h('span', { class: 'fin-sr' }, label) : h('span', { class: 'fin-icon-auto' }, 'Auto', h('span', { class: 'fin-sr' }, `: ${label.slice(6, -1)}`))))));
       const cancel = () => { editingCatId = null; render(`cat-edit-${c.id}`); };
       return h('li', { class: 'fin-cat-row fin-cat-editing' }, h('form', {
         class: 'fin-cat-form',
@@ -456,20 +469,23 @@ export function categoriesSection() {
           e.preventDefault();
           const clash = state.categories.find((x) => x.id !== c.id && (x.parentId ?? '') === parent.value && normalize(x.name) === normalize(name.value));
           if (clash) { say(`There's already a ${catLabel(clash.id)}.`); name.focus(); return; }
-          Object.assign(c, { name: name.value.trim(), parentId: parent.value || null });
+          const picked = iconPick.querySelector('input:checked')?.value || null;
+          Object.assign(c, { name: name.value.trim(), parentId: parent.value || null, icon: picked });
+          if (!picked) delete c.icon;
           editingCatId = null;
           persist(); render(`cat-edit-${c.id}`); say(`Saved ${catLabel(c.id)}.`);
         },
       },
         field('Name', name),
         field('Under', parent, hasKids ? 'It has subcategories, so it stays at the top level.' : null),
+        iconPick,
         h('div', { class: 'fin-actions' },
           h('button', { type: 'submit', class: 'fin-btn btn-primary fin-btn-sm' }, 'Save'),
           button('Cancel', cancel, 'secondary fin-btn-sm'))));
     }
     return h('li', { class: `fin-cat-row${c.parentId ? ' fin-cat-child' : ''}` },
       // The name opens its transactions in Search (a parent's include its children's).
-      h('span', { class: 'fin-cat-name' }, pageLink(c.name, { name: 'search', cats: [c.id] }, 'fin-cat-link'), h('span', { class: 'fin-muted fin-num' }, ` ${n}`)),
+      h('span', { class: 'fin-cat-name' }, catIcon(c.id, { cls: 'fin-cat-icon fin-cat-icon--sm' }), pageLink(c.name, { name: 'search', cats: [c.id] }, 'fin-cat-link'), h('span', { class: 'fin-muted fin-num' }, ` ${n}`)),
       h('span', { class: 'fin-actions fin-row-actions' },
         button('Edit', () => { editingCatId = c.id; mergingCatId = null; render('cat-edit-name'); }, 'secondary fin-btn-sm',
           { 'aria-label': `Edit ${catLabel(c.id)}`, 'data-key': `cat-edit-${c.id}` }),
@@ -497,7 +513,7 @@ export function categoriesSection() {
       h('button', { type: 'submit', class: 'fin-btn btn-primary' }, 'Add category')));
   return manageLayout(addForm, h('section', { class: 'fin-card fin-pad', 'aria-labelledby': 'cats-h' },
     h('h3', { id: 'cats-h', class: 'fin-label' }, `Categories (${state.categories.length})`),
-    h('p', { class: 'fin-hint' }, 'A category can sit under another, one level deep, and is shown as “Parent / Child”. A transaction can have several. The number is how many transactions use it; click a name to see them.'),
+    h('p', { class: 'fin-hint' }, 'Subcategories go one level deep. The number is how many transactions use each; click a name to see them.'),
     h('ul', { class: 'fin-cat-tree' }, tops.map((p) => h('li', {},
       h('ul', { class: 'fin-cat-family' }, row(p), childrenOf(p.id).sort((a, b) => a.name.localeCompare(b.name)).map(row)))))));
 }

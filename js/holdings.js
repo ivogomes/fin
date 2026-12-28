@@ -1,7 +1,8 @@
 // Holdings of an investment account, and their buys and sells (lots).
 
 import { CRYPTO_MIC, FUND_MIC, alphaVantageCovers, googleTickers, today } from './market.js';
-import { CURRENCIES, holdingHistory, holdingValue, lotGains, lotSummary, newId } from './model.js';
+import { CURRENCIES, convert, holdingHistory, holdingValue, lotGains, lotSummary, newId } from './model.js';
+import { pageLink } from './overview.js';
 import { persist } from './store.js';
 import { driveOn } from './backups.js';
 import { byName, loadHistory, priceStatus, priceUpdatedAt, refreshPrices, refreshingPrices, render, setView, state, undoable, view } from './app.js';
@@ -9,6 +10,8 @@ import { priceCell, symbolPicker } from './entry.js';
 import {
   button, dialog, field, h, hideAmounts, icon, iconButton, input, isPhone, latestRate, money, num, readPref, say, select, writePref,
   fullDate, shortDate, shownQty, signed, tone,
+  infoNote, countUp,
+
 } from './ui.js';
 
 // ── editing a holding ────────────────────────────────────────────────────────
@@ -102,11 +105,40 @@ export let openLotsId = null;
 // The Gain column shows the total gain (value less cost) or today's: the units times the change
 // since the previous close (crypto: the last 24 hours). Kept per browser.
 let gainView = readPref('fin-gain-view', 'total') === 'today' ? 'today' : 'total';
-function dayGain(x) {
+export function dayGain(x) {
   if (x.manual || x.price == null || !(x.prevClose > 0)) return null;
   return { gain: Math.round(x.quantity * (x.price - x.prevClose) * 100), pct: (x.price / x.prevClose - 1) * 100 };
 }
 export let openChartId = null; // the holding whose charts are open
+
+// The Overview's investments card: today's gain or loss across the holdings of open investment
+// accounts (each since its previous close; crypto, the last 24 hours), in EUR, and the three that
+// moved most. Null when no holding has today's change (no prices yet, or priced by hand).
+export function investmentsTodayCard() {
+  const open = new Set(state.accounts.filter((a) => a.type === 'investment' && !a.archived).map((a) => a.id));
+  const moves = state.holdings.filter((x) => open.has(x.accountId) && x.quantity > 0).map((x) => {
+    const d = dayGain(x);
+    if (!d) return null;
+    const rate = latestRate(x.currency) ?? 1;
+    return { x, pct: d.pct, gain: convert(d.gain, rate), before: convert(Math.round(x.quantity * x.prevClose * 100), rate) };
+  }).filter(Boolean);
+  if (!moves.length) return null;
+  const gain = moves.reduce((sum, m) => sum + m.gain, 0);
+  const before = moves.reduce((sum, m) => sum + m.before, 0);
+  const top = [...moves].sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct)).slice(0, 3);
+  return h('section', { class: `fin-card fin-trend ${gain >= 0 ? 'is-up' : 'is-down'}`, 'aria-labelledby': 'inv-today-h' },
+    h('div', { class: 'fin-card-head' }, h('h3', { id: 'inv-today-h', class: 'fin-label' }, 'Investments today')),
+    h('div', { class: 'fin-trend-body' },
+      h('p', { class: `fin-trend-now fin-num ${tone(gain)}`, ...countUp('inv-today', gain, 'EUR', { sign: true }) }, signed(gain, 'EUR')),
+      h('p', { class: `fin-trend-change ${tone(gain)}` },
+        h('span', { 'aria-hidden': 'true' }, gain > 0 ? '▲ ' : gain < 0 ? '▼ ' : ''),
+        before > 0 ? `${gain >= 0 ? '+' : ''}${num((gain / before) * 100)}%` : '', ` across ${moves.length} holding${moves.length === 1 ? '' : 's'}`),
+      h('ul', { class: 'fin-movers' }, top.map((m) => h('li', {},
+        h('span', { class: 'fin-mover-name' }, h('strong', {}, m.x.symbol), m.x.name && h('span', { class: 'fin-sub' }, m.x.name)),
+        h('span', { class: `fin-mover-pct ${m.pct >= 0 ? 'is-up' : 'is-down'}` }, `${m.pct >= 0 ? '+' : ''}${num(m.pct)}%`),
+        h('span', { class: `fin-num ${tone(m.gain)}` }, signed(m.gain, 'EUR'))))),
+      h('p', { class: 'fin-trend-foot' }, pageLink('Investments ›', { name: 'insights', tab: 'investments' }, 'fin-link fin-link-sm'))));
+}
 
 // A holding's price over time, and the gain or loss on the units held (needs its buys and sells).
 export function holdingChartPanel(x) {
@@ -404,7 +436,7 @@ export function lotsPanel(x) {
               recalcHolding(state.holdings.find((y) => y.id === x.id));
             });
           }, { danger: true })))))))),
-    own.length > 0 && h('p', { class: 'fin-hint fin-mb' }, 'Gain: a buy’s units at today’s price; a sell against the average cost of the units then.'));
+    own.length > 0 && infoNote('How it’s worked out', 'Gain: a buy’s units at today’s price; a sell against the average cost of the units then.'));
 }
 
 export function holdingsSection(account) {

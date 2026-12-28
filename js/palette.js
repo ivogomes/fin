@@ -31,14 +31,14 @@ export function paletteItems(query) {
   items.push(
     { group: 'Pages', label: 'Overview', words: 'home start today', run: go({ name: 'overview' }) },
     { group: 'Pages', label: 'Search transactions', words: 'find filter', run: go({ name: 'search' }) },
-    { group: 'Pages', label: 'Scheduled', words: 'recurring bills reminders', run: go({ name: 'scheduled' }) },
-    { group: 'Pages', label: 'Subscriptions', words: 'recurring netflix spotify streaming cancel', run: go({ name: 'scheduled', tab: 'subscriptions' }) },
+    { group: 'Pages', label: 'Plan: schedules', words: 'scheduled recurring bills reminders', run: go({ name: 'plan' }) },
+    { group: 'Pages', label: 'Plan: subscriptions', words: 'recurring netflix spotify streaming cancel', run: go({ name: 'plan', tab: 'subscriptions' }) },
+    { group: 'Pages', label: 'Plan: budgets', words: 'budget monthly limit envelope spending', run: go({ name: 'plan', tab: 'budgets' }) },
+    { group: 'Pages', label: 'Plan: goals', words: 'savings target saving for', run: go({ name: 'plan', tab: 'goals' }) },
     { group: 'Pages', label: 'Insights: income and spending', words: 'charts categories', run: go({ name: 'insights' }) },
     { group: 'Pages', label: 'Insights: net worth', words: 'wealth history', run: go({ name: 'insights', tab: 'networth' }) },
     { group: 'Pages', label: 'Insights: investments', words: 'portfolio holdings stocks etf return xirr dividends allocation', run: go({ name: 'insights', tab: 'investments' }) },
-    { group: 'Pages', label: 'Insights: budgets', words: 'budget monthly limit envelope spending', run: go({ name: 'insights', tab: 'budgets' }) },
-    { group: 'Pages', label: 'Insights: goals', words: 'savings target saving for', run: go({ name: 'insights', tab: 'goals' }) },
-    { group: 'Pages', label: 'Assets', words: 'home house car vehicle property value', run: go({ name: 'assets' }) },
+    { group: 'Pages', label: 'Insights: assets', words: 'home house car vehicle property value', run: go({ name: 'insights', tab: 'assets' }) },
     { group: 'Pages', label: 'IOUs', words: 'loans owe people friends', run: go({ name: 'ious' }) },
   );
   for (const a of [...state.accounts].sort((x, y) => (x.archived - y.archived) || byName(x, y))) {

@@ -1,7 +1,7 @@
 // Building blocks shared by every page: making elements (h), form controls, icons, preferences,
 // money and number formatting, category names and colours, and the page's fixed elements.
 
-import { categoryPath, formatMoney, newId, sortedCategories } from './model.js';
+import { categoryIcon, categoryPath, formatMoney, newId, sortedCategories } from './model.js';
 import { state } from './app.js';
 import { selected } from './transactions.js';
 
@@ -223,6 +223,53 @@ export const ICONS = {
   copy: ['M8.5 8.5h11v11h-11Z', 'M15.5 8.5v-4h-11v11h4'],
   monitor: ['M3.5 5h17v11h-17Z', 'M9 20h6M12 16v4'],
 };
+// Arrows for moving things (the Overview's cards).
+Object.assign(ICONS, {
+  'chevron-up': ['M6 15l6-6 6 6'], 'chevron-down': ['M6 9l6 6 6-6'],
+  'chevron-left': ['M15 6l-6 6 6 6'], 'chevron-right': ['M9 6l6 6-6 6'],
+});
+// Category icons (model.js CATEGORY_ICONS): `cat-<key>`, in the same line style. A few are the
+// account types' and assets' drawings.
+Object.assign(ICONS, {
+  'cat-dining': ['M5 3v5a2 2 0 0 0 4 0V3', 'M7 10v11', 'M17 21V3c-2 1.5-3 4-3 8h3'],
+  'cat-coffee': ['M5 8h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5Z', 'M16 9.5h1.5a2.5 2.5 0 0 1 0 5H16', 'M8.5 3.5v2M11.5 3.5v2', 'M5 21h11'],
+  'cat-groceries': ['M4 9.5h16l-1.6 9.5H5.6Z', 'M8.5 9.5 11 4.5M15.5 9.5 13 4.5', 'M9.5 13v2.5M14.5 13v2.5'],
+  'cat-fuel': ['M5 20.5V5A1.5 1.5 0 0 1 6.5 3.5h6A1.5 1.5 0 0 1 14 5v15.5', 'M3.5 20.5h12', 'M5 10h9', 'M14 8.5l3 2.5v6a1.5 1.5 0 0 0 3 0V9l-3-3'],
+  'cat-car': ICONS['asset-vehicle'],
+  'cat-transport': ['M5 5.5A2.5 2.5 0 0 1 7.5 3h9A2.5 2.5 0 0 1 19 5.5V17H5Z', 'M5 11h14', 'M8 17v2.5M16 17v2.5', 'M8.5 14h.01M15.5 14h.01'],
+  'cat-travel': ['M4 8h16v11H4Z', 'M9 8V5.5h6V8', 'M8 8v11M16 8v11'],
+  'cat-utilities': ['M9 17.5h6', 'M10 20.5h4', 'M12 3.5a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3.5Z'],
+  'cat-water': ['M12 3.5s-6 6.6-6 10.5a6 6 0 0 0 12 0c0-3.9-6-10.5-6-10.5Z', 'M9.5 15a2.5 2.5 0 0 0 2.5 2.5'],
+  'cat-internet': ['M3.5 9.5a12 12 0 0 1 17 0', 'M6.5 12.5a7.5 7.5 0 0 1 11 0', 'M9.5 15.5a3 3 0 0 1 5 0', 'M12 19h.01'],
+  'cat-phone': ['M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3Z', 'M11 18h2'],
+  'cat-home': ICONS['asset-home'],
+  'cat-music': ['M9 18V5.5l11-2V16', 'M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z', 'M20 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z'],
+  'cat-streaming': ['M3.5 5.5h17v11h-17Z', 'M8 20h8', 'M10.5 8.5v5l4-2.5Z'],
+  'cat-subscriptions': ICONS.subscription,
+  'cat-pharmacy': ['M10.6 20.4a4.9 4.9 0 0 1-7-7l6-6a4.9 4.9 0 0 1 7 7Z', 'M7 10.5l6.5 6.5'],
+  'cat-health': ['M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5Z'],
+  'cat-sport': ['M6.5 7v10M17.5 7v10', 'M3.5 9.5v5M20.5 9.5v5', 'M6.5 12h11'],
+  'cat-beauty': ['M6 9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z', 'M6 20a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z', 'M8 7.5 20 17', 'M8 16.5 20 7'],
+  'cat-clothes': ['M8.5 3.5 4 6l1.5 4.5L8 9.5V20h8V9.5l2.5 1L20 6l-4.5-2.5a3.5 3.5 0 0 1-7 0Z'],
+  'cat-tech': ['M5 5.5h14v10H5Z', 'M3 18.5h18'],
+  'cat-shopping': ['M5 8h14l-1 12.5H6Z', 'M9 8V6.5a3 3 0 0 1 6 0V8'],
+  'cat-leisure': ['M3.5 7h17v3a2 2 0 0 0 0 4v3h-17v-3a2 2 0 0 0 0-4Z', 'M14.5 7v2M14.5 11v2M14.5 15v2'],
+  'cat-education': ['M2.5 9 12 5l9.5 4-9.5 4Z', 'M6.5 11v4.5c1.5 1.3 3.5 2 5.5 2s4-.7 5.5-2V11', 'M21.5 9v5'],
+  'cat-kids': ['M12 3.5a5 5 0 0 0-5 5c0 3.5 3 6.5 5 6.5s5-3 5-6.5a5 5 0 0 0-5-5Z', 'M11 17h2l-1-2Z', 'M12 17c0 2-2 2-2 4'],
+  'cat-pets': ['M12 12.5c-3 0-5 3.5-5 5.5s2 2.5 5 2.5 5-.5 5-2.5-2-5.5-5-5.5Z', 'M5 10.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0Z', 'M8.5 6.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0Z', 'M12.5 6.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0Z', 'M16 10.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0Z'],
+  'cat-gifts': ['M4 9h16v4H4Z', 'M5.5 13v7h13v-7', 'M12 9v11', 'M12 9C11 6 7 5.5 7 7.8 7 9 9.5 9 12 9Zm0 0c1-3 5-3.5 5-1.2C17 9 14.5 9 12 9Z'],
+  'cat-charity': ['M12 20s-7.5-4.6-7.5-10A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7.5 3c0 5.4-7.5 10-7.5 10Z'],
+  'cat-insurance': ['M12 3.5 5 6v5.5c0 4.5 3 7.7 7 9 4-1.3 7-4.5 7-9V6Z', 'M9 12l2 2 4-4'],
+  'cat-taxes': ['M6 3.5h12v17l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5Z', 'M9 8h6M9 11.5h6M9 15h3'],
+  'cat-fees': ['M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z', 'M8.5 12h7'],
+  'cat-interest': ['M5.5 18.5l13-13', 'M7.5 9.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z', 'M16.5 18.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z'],
+  'cat-salary': ['M4 7a2 2 0 0 1 2-2h12v4', 'M4 7v11a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2Z', 'M16 14.5h.01'],
+  'cat-investments': ICONS['type-investment'],
+  'cat-savings': ICONS['type-savings'],
+  'cat-loan': ICONS['type-loan'],
+  'cat-cash': ICONS['type-cash'],
+  'cat-other': ICONS.tag,
+});
 export function icon(name) {
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
@@ -245,6 +292,21 @@ export function siteLogo(domain, cls, fallback) {
     onerror: (e) => { const el = fallback?.(); if (el) e.currentTarget.replaceWith(el); else e.currentTarget.remove(); },
   });
 }
+// The small print of a page (how something is worked out), folded away behind a one-line ⓘ
+// `label`, so it's there when wanted without being read every time.
+export const infoNote = (label, ...kids) => h('details', { class: 'fin-about' },
+  h('summary', {}, icon('info'), label), h('p', { class: 'fin-hint' }, ...kids));
+// A category's icon on a tile in its colour (its family's hue, as its chips). Decoration: the
+// category's name is always written beside it. `iconName` draws another icon on a plain tile.
+// A category's icon's name (picked, guessed from its name, or its parent's); a plain tag without one.
+export const catIconName = (id) => (category(id) ? `cat-${categoryIcon(category(id), state.categories)}` : 'cat-other');
+// The small icon at the start of a category chip, in the chip's colour.
+export const chipIcon = (id) => h('span', { class: 'fin-cat-chip-icon', 'aria-hidden': 'true' }, icon(catIconName(id)));
+export function catIcon(id, { iconName = null, cls = 'fin-cat-icon' } = {}) {
+  const plain = iconName || !id || !category(id);
+  return h('span', { class: `${cls}${plain ? ' is-plain' : ''}`, 'data-hue': plain ? null : hueOf(id), 'aria-hidden': 'true' },
+    icon(iconName ?? `cat-${categoryIcon(category(id), state.categories)}`));
+}
 // An icon-only button; `label` is its accessible name and tooltip.
 export const iconButton = (name, label, onclick, { danger = false, ...attrs } = {}) =>
   h('button', { type: 'button', class: `fin-icon-btn${danger ? ' fin-icon-btn--danger' : ''}`, 'aria-label': label, title: label, onclick, ...attrs }, icon(name));
@@ -258,6 +320,103 @@ export const svgEl = (tag, attrs, ...kids) => {
   n.append(...kids);
   return n;
 };
+// A small progress ring: `share` (0 to 1) of it filled, from the top, clockwise. `level` colours it
+// (ok: the category's colour from `hue`, or the accent; mid: amber; high: red); `marker` (0 to 1)
+// puts a dot on the track (how far through the month, say); `center` sits in the middle.
+export function progressRing(share, { label, hue = null, level = 'ok', marker = null, center = null, title = null, anim = null } = {}) {
+  const S = 44; const C = S / 2; const R = 18; const W = 5;
+  const pt = (t) => [C + R * Math.sin(t * 2 * Math.PI), C - R * Math.cos(t * 2 * Math.PI)].map((n) => n.toFixed(2));
+  const fill = Math.max(0, Math.min(1, share));
+  const svg = svgEl('svg', { viewBox: `0 0 ${S} ${S}`, 'aria-hidden': 'true' },
+    svgEl('circle', { cx: C, cy: C, r: R, 'stroke-width': W, class: 'fin-ring-track' }));
+  if (fill >= 0.9999) svg.append(svgEl('circle', { cx: C, cy: C, r: R, 'stroke-width': W, class: 'fin-ring-fill', transform: `rotate(-90 ${C} ${C})` }));
+  else if (fill > 0) {
+    svg.append(svgEl('path', {
+      d: `M${pt(0).join(',')}A${R},${R} 0 ${fill > 0.5 ? 1 : 0} 1 ${pt(fill).join(',')}`, 'stroke-width': W, class: 'fin-ring-fill',
+    }));
+  }
+  if (marker != null && marker > 0 && marker < 1) {
+    const [x, y] = pt(marker);
+    svg.append(svgEl('circle', { cx: x, cy: y, r: 2.2, class: 'fin-ring-mark' }));
+  }
+  if (title) svg.append(Object.assign(svgEl('title', {}), { textContent: title }));
+  return h('span', {
+    class: 'fin-ring', 'data-hue': hue, 'data-level': level, role: 'progressbar', 'aria-label': label, 'data-anim': anim && `ring:${anim}`,
+    'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(fill * 100)), title,
+  }, svg, center && h('span', { class: 'fin-ring-center' }, center));
+}
+// A small line chart of `values` (no axes), filling its width: the line, and a soft area under
+// it. Drawn in currentColor, so its colour comes from the CSS (up or down). Decoration: the figures
+// it stands for are written beside it.
+export function sparkline(values, { height = 56, cls = 'fin-spark', anim = null } = {}) {
+  const W = 300; const H = height; const pad = 3;
+  const min = Math.min(...values); const max = Math.max(...values);
+  const span = max - min || 1;
+  const x = (i) => (values.length < 2 ? W : (i / (values.length - 1)) * W);
+  const y = (v) => pad + (1 - (v - min) / span) * (H - pad * 2);
+  const line = values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
+  return svgEl('svg', { class: cls, viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true', ...(anim ? { 'data-anim': `wipe:${anim}` } : {}) },
+    svgEl('path', { class: 'fin-spark-area', d: `${line} L${W} ${H} L0 ${H} Z` }),
+    svgEl('path', { class: 'fin-spark-line', d: line, 'vector-effect': 'non-scaling-stroke' }));
+}
+// ── Motion ──────────────────────────────────────────────────────────────────────────────────
+// Things move once, when they first appear on a page: the page fades up when you open it, and
+// elements marked data-anim do their entrance the first time they're drawn on it ("n:" figures
+// count up, "ring:" rings fill, "bar:" bars grow, "wipe:" charts draw left to right). The page is
+// redrawn on every change, so what's been seen is remembered (by its key) until you move to another
+// page: typing an amount doesn't replay anything, and a card that loads later still gets its turn.
+// Nothing moves when the system asks for reduced motion, or with amounts hidden (for figures).
+const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+let animPage = null;
+let animSeen = new Set();
+const EASE = 'cubic-bezier(0.2, 0.7, 0.2, 1)';
+// Attributes for a money figure that counts up: spread them into the element's attrs.
+export const countUp = (key, minor, cur, { sign = false } = {}) => ({ 'data-anim': `n:${key}`, 'data-count': String(minor), 'data-cur': cur, 'data-sign': sign ? '1' : null });
+export function animateIn(roots, pageKey) {
+  const fresh = pageKey !== animPage;
+  if (fresh) { animPage = pageKey; animSeen = new Set([...animSeen].filter((k) => k.includes(':side-'))); }
+  if (calm()) return;
+  const [main] = roots;
+  if (fresh && main?.animate) main.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: EASE });
+  for (const root of roots) {
+    for (const el of root?.querySelectorAll?.('[data-anim]') ?? []) {
+      const key = el.dataset.anim;
+      if (animSeen.has(key)) continue;
+      animSeen.add(key);
+      const kind = key.slice(0, key.indexOf(':'));
+      if (kind === 'n') countFrom0(el);
+      else if (kind === 'ring') fillRing(el);
+      else if (kind === 'bar') el.animate?.([{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: 650, easing: EASE });
+      else if (kind === 'wipe') el.animate?.([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 800, easing: EASE });
+    }
+  }
+}
+function countFrom0(el) {
+  const end = Number(el.dataset.count);
+  if (hideAmounts || !Number.isFinite(end) || end === 0 || typeof requestAnimationFrame !== 'function') return;
+  const cur = el.dataset.cur || 'EUR';
+  const fmt = el.dataset.sign ? signed : money;
+  const final = el.textContent;
+  const t0 = performance.now(); const ms = 700;
+  const step = (t) => {
+    if (!el.isConnected) return;
+    const k = Math.min(1, (t - t0) / ms);
+    el.textContent = k < 1 ? fmt(Math.round(end * (1 - (1 - k) ** 3)), cur) : final;
+    if (k < 1) requestAnimationFrame(step);
+  };
+  el.textContent = fmt(0, cur);
+  requestAnimationFrame(step);
+}
+function fillRing(el) {
+  const arc = el.querySelector('.fin-ring-fill, .fin-goal-ring-done');
+  if (!arc?.getTotalLength || !arc.animate) return;
+  const len = arc.getTotalLength();
+  if (!len) return;
+  arc.style.strokeDasharray = `${len} ${len}`;
+  const a = arc.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: 800, easing: EASE });
+  a.onfinish = () => { arc.style.strokeDasharray = ''; };
+  el.querySelectorAll('.fin-ring-mark, .fin-goal-ring-ahead').forEach((m) => m.animate?.([{ opacity: 0 }, { opacity: 0 }, { opacity: 1 }], { duration: 900 }));
+}
 // A wave from x0 to x1 with its top at `y`, crests `period` wide and `height` high, filled down to `bottom`.
 export function wavePath(x0, x1, y, period, height, bottom) {
   let d = `M${x0} ${y}`;

@@ -1430,6 +1430,119 @@ export function subscriptionCharges(subs, month, schedules = []) {
   return out.sort((a, b) => a.date.localeCompare(b.date) || b.sub.amount - a.sub.amount);
 }
 
+// ── Overview layout ──────────────────────────────────────────────────────────
+// The Overview's cards in two columns, { left: [keys], right: [keys] }, as arranged (kept per
+// browser). In one column they go turn about: left's first, right's first, left's second…
+
+// A saved layout made safe: unknown cards dropped, each card once, and cards it doesn't have yet
+// (added since it was saved) put where the default has them.
+export function overviewLayout(saved, defaults) {
+  const known = new Set([...defaults.left, ...defaults.right]);
+  const seen = new Set();
+  const clean = (list) => (Array.isArray(list) ? list : []).filter((k) => known.has(k) && !seen.has(k) && seen.add(k));
+  const out = { left: clean(saved?.left), right: clean(saved?.right) };
+  for (const side of ['left', 'right']) for (const k of defaults[side]) if (!seen.has(k)) { out[side].push(k); seen.add(k); }
+  return out;
+}
+// Both columns as one list, turn about (the order in one column).
+export function interleaveLayout({ left, right }) {
+  const out = [];
+  for (let i = 0; i < Math.max(left.length, right.length); i += 1) {
+    if (i < left.length) out.push(left[i]);
+    if (i < right.length) out.push(right[i]);
+  }
+  return out;
+}
+// The layout with `key` moved one place: up or down its column, or to the other column (left,
+// right) at the same height or the end. With `single` (one column on screen), up and down move it in
+// the one list, and the columns are dealt again from it, turn about.
+export function moveCard(layout, key, dir, { single = false } = {}) {
+  const next = { left: [...layout.left], right: [...layout.right] };
+  if (single) {
+    const list = interleaveLayout(layout);
+    const i = list.indexOf(key);
+    const j = dir === 'up' ? i - 1 : dir === 'down' ? i + 1 : i;
+    if (i < 0 || j < 0 || j >= list.length || j === i) return layout;
+    [list[i], list[j]] = [list[j], list[i]];
+    return { left: list.filter((_, n) => n % 2 === 0), right: list.filter((_, n) => n % 2 === 1) };
+  }
+  const side = next.left.includes(key) ? 'left' : next.right.includes(key) ? 'right' : null;
+  if (!side) return layout;
+  const col = next[side];
+  const i = col.indexOf(key);
+  if (dir === 'up' || dir === 'down') {
+    const j = dir === 'up' ? i - 1 : i + 1;
+    if (j < 0 || j >= col.length) return layout;
+    [col[i], col[j]] = [col[j], col[i]];
+    return next;
+  }
+  const to = dir === 'left' ? 'left' : 'right';
+  if (to === side) return layout;
+  col.splice(i, 1);
+  next[to].splice(Math.min(i, next[to].length), 0, key);
+  return next;
+}
+
+// ── Category icons ───────────────────────────────────────────────────────────
+// Each category has an icon: the one picked for it (`icon`), else one guessed from its name (English
+// and Portuguese words, accents and case ignored), else its parent's, else a plain tag. In order:
+// the first match wins, so the more specific come first (eating out before groceries, taxis
+// before taxes). The drawings are ui.js's ICONS `cat-<key>`.
+export const CATEGORY_ICONS = [
+  ['dining', 'Eating out', /restaura|dining|eating out|refeic|take ?away|fast ?food|uber ?eats|glovo|bolt food|almoco|jantar|lunch|dinner|snack/],
+  ['coffee', 'Coffee', /\bcafes?\b|coffee|pastelaria|bakery|padaria/],
+  ['groceries', 'Groceries', /supermerc|hipermerc|mercearia|grocer|\bfood\b|alimenta|comida|continente|pingo doce|lidl|aldi/],
+  ['fuel', 'Fuel', /fuel|combustive|gasolina|gasoleo|petrol|gas station|\bgalp\b|repsol/],
+  ['car', 'Car', /\bcar\b|carro|\bauto\b|automovel|vehicle|viatura|parking|estacionamento|portage|\btolls?\b|via verde|oficina/],
+  ['transport', 'Transport', /transport|\bbus\b|autocarro|metro|train|comboio|\btaxis?\b|\buber\b|\bbolt\b|carris|\bpasse\b/],
+  ['travel', 'Travel', /travel|viage|holiday|ferias|vacation|hotel|flight|\bvoos?\b|airbnb/],
+  ['utilities', 'Electricity and gas', /utilit|electric|eletric|\bluz\b|energia|energy|\bedp\b|\bgas\b/],
+  ['water', 'Water', /\bwater\b|\bagua\b/],
+  ['internet', 'Internet and TV', /internet|wifi|broadband|fibra|televis|\btv\b|cabo\b/],
+  ['phone', 'Phone', /phone|telefone|telemovel|mobile|\bmeo\b|\bnos\b|vodafone/],
+  ['home', 'Home', /\bhome\b|house|\bcasa\b|\brent\b|renda|mortgage|hipoteca|condominio|furniture|mobilia|ikea|decor|habitac|housing/],
+  ['music', 'Music', /music|musica|spotify/],
+  ['streaming', 'Streaming', /stream|netflix|disney|\bhbo\b|cinema|movies|filmes/],
+  ['subscriptions', 'Subscriptions', /subscri|assinatura/],
+  ['pharmacy', 'Pharmacy', /pharmac|farmacia|medicin|medicament/],
+  ['health', 'Health', /health|saude|doctor|medic|hospital|clinic|dentist|optic|otica/],
+  ['sport', 'Sport', /sport|desporto|\bgym\b|ginasio|fitness|padel|tennis|tenis/],
+  ['beauty', 'Personal care', /beauty|beleza|\bhair|cabeleireir|barber|barbeir|personal care|cuidados pessoais|cosmetic|higiene/],
+  ['clothes', 'Clothes', /cloth|roupa|vestuario|fashion|shoes|sapato|calcado/],
+  ['tech', 'Tech', /\btech|electronic|eletronic|gadget|computer|computador|software|\bapps?\b/],
+  ['shopping', 'Shopping', /shopping|compras|amazon|\bstores?\b|\bloja/],
+  ['leisure', 'Leisure', /leisure|lazer|entertain|entreten|\bfun\b|concert|hobb|\bgames?\b|jogos|events?\b|bilhete|tickets?\b|culture|cultura/],
+  ['education', 'Education', /educa|school|escola|universi|course|curso|books?\b|livros?|propinas|tuition/],
+  ['kids', 'Kids', /\bkids?\b|children|crianc|filhos|\bbab(y|ies)\b|\bbebe|toys|brinquedo|creche|childcare/],
+  ['pets', 'Pets', /\bpets?\b|anima(l|is)|\bdogs?\b|\bcao\b|\bcats?\b|\bgatos?\b|\bvet/],
+  ['gifts', 'Gifts', /gift|presente|prenda|oferta/],
+  ['charity', 'Charity', /charit|donat|doac|caridade/],
+  ['insurance', 'Insurance', /insur|seguro/],
+  ['taxes', 'Taxes', /\btax(es)?\b|imposto|\birs\b|\biuc\b|\bimi\b|financas|seguranca social/],
+  ['fees', 'Fees', /\bfees?\b|comiss|\bcharges\b|encargos|despesas bancarias|bank/],
+  ['interest', 'Interest and dividends', /interest|juros|dividend/],
+  ['salary', 'Salary and income', /salar|ordenado|vencimento|\bwages?\b|payroll|income|rendimento|bonus|subsidio|refund|reembolso/],
+  ['investments', 'Investments', /invest|stocks|\bacoes\b|\betfs?\b|crypto|pension|reforma|\bppr\b/],
+  ['savings', 'Savings', /saving|poupanc/],
+  ['loan', 'Loans', /\bloans?\b|emprestimo|credito/],
+  ['cash', 'Cash', /\bcash\b|dinheiro|\batm\b|multibanco|levantamento/],
+  ['other', 'Other', /misc|\bother\b|outros|diversos|general|geral/],
+];
+export const CATEGORY_ICON_KEYS = new Set(CATEGORY_ICONS.map(([k]) => k));
+export function guessCategoryIcon(name) {
+  const n = normalize(name ?? '');
+  return CATEGORY_ICONS.find(([, , re]) => re.test(n))?.[0] ?? null;
+}
+// A category's icon key: picked, else guessed from its name, else its parent's, else 'other'.
+export function categoryIcon(c, categories) {
+  if (!c) return 'other';
+  if (c.icon && CATEGORY_ICON_KEYS.has(c.icon)) return c.icon;
+  const guess = guessCategoryIcon(c.name);
+  if (guess) return guess;
+  const parent = c.parentId && categories.find((x) => x.id === c.parentId);
+  return parent && parent !== c ? categoryIcon({ ...parent, parentId: null }, categories) : 'other';
+}
+
 // ── Insights ─────────────────────────────────────────────────────────────────
 // A transaction's `kind` marks the special ones: 'refund' (money back that cancels part of an
 // expense) and 'opening' (an opening balance, which is history, not income or spending).

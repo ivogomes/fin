@@ -16,11 +16,12 @@ import { ask, inEur } from './insights.js';
 import { pageLink } from './overview.js';
 import {
   accountBadge, accountColumn, accountLabel, accountName, catChips, categoryCell, categoryPicker, kindMark,
-  pickableAccounts, pickerField, transactionForm,
+  pickableAccounts, pickerField, transactionForm, txIcon,
 } from './transactions.js';
 import {
-  button, byCatLabel, catLabel, dialog, field, h, hueOf, icon, iconButton, input, latestRate, loader, money, readPref,
+  button, byCatLabel, catIcon, catLabel, dialog, field, h, hueOf, icon, iconButton, input, latestRate, loader, money, readPref,
   say, select, shortDate, siteLogo, signed, tone, writePref,
+  infoNote,
 } from './ui.js';
 
 // ── scheduled transactions ───────────────────────────────────────────────────
@@ -35,6 +36,13 @@ export function scheduleCardIcon(s) {
   const card = [s.toAccountId, s.accountId].map((id) => state.accounts.find((a) => a.id === id)).find((a) => a?.type === 'credit');
   return card ? cardIcon(card) : null;
 }
+// A schedule's tile in the lists of what's coming, like a transaction's: its first category's icon,
+// or a transfer's.
+export const scheduleIcon = (s) => {
+  const first = categoriesOf(s)[0];
+  return s.kind === 'transfer' || !first ? catIcon(null, { iconName: s.kind === 'transfer' ? 'transfer' : 'cat-other', cls: 'fin-cat-icon fin-tx-icon' })
+    : catIcon(first, { cls: 'fin-cat-icon fin-tx-icon' });
+};
 export const scheduleAccounts = (s) => [accountName(s.accountId), s.kind === 'transfer' && accountName(s.toAccountId)].filter(Boolean).join(' → ');
 
 // Enter one due date: add its transaction(s) and move the schedule on. One entered ahead of its date
@@ -227,18 +235,18 @@ export function upcomingRows(account, { cols, inEur, balance = null, showAccount
     const act = first && acts(s.kind !== 'transfer' || acc.id === s.accountId);
     return h('tr', { class: `fin-upcoming${due ? ' fin-due' : ''}` },
       h('td', { class: 'fin-tick-col c-tick' }),
-      dateCell(date, h('span', { class: `fin-chip fin-chip-inline${due ? ' fin-chip-due' : ''}` }, due ?? 'Scheduled')),
-      amountCell(amount, acc.currency, s),
-      balanceCell(b, acc.currency),
-      h('td', { class: 'c-desc' }, scheduleCardIcon(s), s.description, subscriptionChip(null, s), h('span', { class: 'fin-sub' },
+      h('td', { class: 'c-desc' }, scheduleIcon(s), scheduleCardIcon(s), s.description, subscriptionChip(null, s), h('span', { class: 'fin-sub' },
         `${frequencyLabel(s)}${s.kind === 'transfer' ? ` · ${scheduleAccounts(s)}` : ''}`)),
+      dateCell(date, h('span', { class: `fin-chip fin-chip-inline${due ? ' fin-chip-due' : ''}` }, due ?? 'Scheduled')),
       accountCell(acc),
       // A transfer shows where it goes (or comes from), like an entered one; anything else its
       // categories as chips (changed in the schedule, not here).
       h('td', { class: 'c-cat' }, s.kind === 'transfer'
         ? h('span', { class: 'fin-tag fin-tag--transfer' }, amount < 0 ? 'To ' : 'From ', ...accountBadge(amount < 0 ? s.toAccountId : s.accountId))
         : catChips(categoriesOf(s))),
+      amountCell(amount, acc.currency, s),
       inEur && h('td', { class: 'c-eur' }),
+      balanceCell(b, acc.currency),
       // Only the next date of a schedule can be entered or skipped; later ones follow from it.
       // The schedule itself can be changed from any of its dates (every one after follows).
       h('td', { class: 'fin-r c-act' }, h('div', { class: 'fin-actions fin-row-actions fin-upcoming-actions' },
@@ -258,14 +266,14 @@ export function upcomingRows(account, { cols, inEur, balance = null, showAccount
     const toCard = pay.card.id === acc.id;
     return h('tr', { class: `fin-upcoming${due ? ' fin-due' : ''}` },
       h('td', { class: 'fin-tick-col c-tick' }),
-      dateCell(date, h('span', { class: `fin-chip fin-chip-inline${due ? ' fin-chip-due' : ''}` }, due ?? 'Payment due')),
-      amountCell(amount, acc.currency, { kind: 'transfer' }),
-      balanceCell(b, acc.currency),
-      h('td', { class: 'c-desc' }, cardIcon(pay.card), `${pay.card.name} payment`, h('span', { class: 'fin-sub' },
+      h('td', { class: 'c-desc' }, catIcon(null, { iconName: 'transfer', cls: 'fin-cat-icon fin-tx-icon' }), cardIcon(pay.card), `${pay.card.name} payment`, h('span', { class: 'fin-sub' },
         `Statement of ${shortDate(pay.st.close)}${toCard ? (pay.from ? ` · from ${pay.from.name}` : ' · paid from: not set') : ''}`)),
+      dateCell(date, h('span', { class: `fin-chip fin-chip-inline${due ? ' fin-chip-due' : ''}` }, due ?? 'Payment due')),
       accountCell(acc),
       h('td', { class: 'c-cat' }, h('span', { class: 'fin-tag fin-tag--transfer' }, ...(toCard ? ['From ', ...(pay.from ? accountBadge(pay.from.id) : ['…'])] : ['To ', ...accountBadge(pay.card.id)]))),
+      amountCell(amount, acc.currency, { kind: 'transfer' }),
       inEur && h('td', { class: 'c-eur' }),
+      balanceCell(b, acc.currency),
       h('td', { class: 'fin-r c-act' }, h('div', { class: 'fin-actions fin-row-actions fin-upcoming-actions' },
         acts(toCard) && button(pay.from ? 'Pay…' : 'Set up', () => payCard(pay), 'secondary fin-btn-sm',
           { 'aria-label': pay.from ? `Pay ${pay.card.name}, ${money(pay.amount, pay.card.currency)} left to pay` : `Set the account ${pay.card.name} is paid from`, 'aria-haspopup': 'dialog' }))));
@@ -276,13 +284,13 @@ export function upcomingRows(account, { cols, inEur, balance = null, showAccount
     const label = `${t.description}, ${shortDate(t.date)}`;
     return h('tr', { class: 'fin-upcoming' },
       h('td', { class: 'fin-tick-col c-tick' }),
+      h('td', { class: 'c-desc' }, txIcon(t), t.description, subscriptionChip(t), t.memo && h('span', { class: 'fin-sub' }, t.memo)),
       dateCell(t.date),
-      amountCell(t.amount, acc.currency, t),
-      balanceCell(b, acc.currency),
-      h('td', { class: 'c-desc' }, t.description, subscriptionChip(t), t.memo && h('span', { class: 'fin-sub' }, t.memo)),
       accountCell(acc),
       h('td', { class: 'c-cat' }, categoryCell(t)),
+      amountCell(t.amount, acc.currency, t),
       inEur && h('td', { class: 'c-eur' }),
+      balanceCell(b, acc.currency),
       h('td', { class: 'fin-r c-act' }, h('div', { class: 'fin-row-actions' },
         iconButton('edit', `Edit ${label}`, () => { setEditingTxId(t.id); render('tx-desc-edit'); }, { 'data-key': `tx-edit-${t.id}` }),
         iconButton('trash', `Delete ${label}`, () => deleteTransactions(new Set([t.id])), { danger: true }))));
@@ -342,7 +350,7 @@ export function suggestionsCard() {
   return h('section', { class: 'fin-card', 'aria-labelledby': 'suggest-h' },
     h('div', { class: 'fin-card-head' },
       h('h3', { id: 'suggest-h', class: 'fin-label' }, 'Looks recurring ', h('span', { class: 'fin-count' }, String(list.length)))),
-    h('p', { class: 'fin-hint fin-pad-x' }, 'These came round regularly for about the same amount and have no schedule yet. Schedule one to see it coming, or say it isn’t recurring.'),
+    h('p', { class: 'fin-hint fin-pad-x' }, 'Payments that repeat but aren’t scheduled yet.'),
     h('div', { class: 'fin-scroll' }, h('table', { class: 'fin-table fin-stack' },
       h('caption', { class: 'fin-sr' }, 'Payments that look recurring'),
       h('thead', {}, h('tr', {}, ['Description', 'Account', 'Amount', 'Repeats', 'Next date'].map((t, i) =>
@@ -430,7 +438,8 @@ export function subscriptionLogo(x, cls = 'fin-sub-logo') {
 // the subscription's category, with its logo or initial (the dearest one's, and how many more); it
 // opens that subscription's schedule. Today is outlined. Starts on this month; ‹ › move a month.
 let calMonth = null;
-function subscriptionCalendar(active) {
+// `onOverview`: in the Overview's slot beside Coming up, it says what it is and links to Plan.
+export function subscriptionCalendar(active, { onOverview = false } = {}) {
   const now = today().slice(0, 7);
   const month = calMonth ?? now;
   const charges = subscriptionCharges(active, month, state.schedules);
@@ -472,7 +481,7 @@ function subscriptionCalendar(active) {
   }
   return h('section', { class: 'fin-card fin-subcal', 'aria-labelledby': 'subcal-h' },
     h('div', { class: 'fin-subcal-head' },
-      h('h3', { id: 'subcal-h', class: 'fin-label' }, title),
+      h('h3', { id: 'subcal-h', class: 'fin-label' }, onOverview ? `Subscriptions · ${title}` : title),
       h('span', { class: 'fin-subcal-total' }, h('span', { class: 'fin-sr' }, 'Charged this month: '), money(total, 'EUR')),
       h('div', { class: 'fin-subcal-nav' },
         button('‹', () => move(-1), 'secondary fin-btn-sm', { 'data-key': 'subcal-prev', 'aria-label': 'Previous month' }),
@@ -481,7 +490,8 @@ function subscriptionCalendar(active) {
     h('div', { class: 'fin-subcal-grid', role: 'presentation' },
       weekdays.map((w) => h('div', { class: 'fin-subcal-wd', 'aria-hidden': 'true' }, w)),
       cells),
-    charges.length === 0 && h('p', { class: 'fin-hint fin-pad-x' }, 'No subscription charges this month.'));
+    charges.length === 0 && h('p', { class: 'fin-hint fin-pad-x' }, 'No subscription charges this month.'),
+    onOverview && h('p', { class: 'fin-subcal-foot' }, pageLink('All subscriptions ›', { name: 'plan', tab: 'subscriptions' }, 'fin-link fin-link-sm')));
 }
 
 export function subscriptionsPanel() {
@@ -508,9 +518,8 @@ export function subscriptionsPanel() {
   return h('div', {},
     h('dl', { class: 'fin-stats' },
       h('div', {}, h('dt', {}, 'A month'), h('dd', { class: 'fin-neg' }, money(monthly, 'EUR')),
-        h('p', { class: 'fin-stat-note' }, `${active.length} subscription${active.length === 1 ? '' : 's'}, yearly ones spread over 12 months`)),
-      h('div', {}, h('dt', {}, 'A year'), h('dd', { class: 'fin-neg' }, money(active.reduce((sum, x) => sum + subEur(x, x.yearly), 0), 'EUR')),
-        h('p', { class: 'fin-stat-note' }, 'at today’s prices, in EUR')),
+        h('p', { class: 'fin-stat-note' }, `${active.length} subscription${active.length === 1 ? '' : 's'}`)),
+      h('div', {}, h('dt', {}, 'A year'), h('dd', { class: 'fin-neg' }, money(active.reduce((sum, x) => sum + subEur(x, x.yearly), 0), 'EUR'))),
       h('div', {}, h('dt', {}, 'Went up'), h('dd', { class: rises.length ? 'fin-neg' : '' }, String(rises.length)),
         h('p', { class: 'fin-stat-note' }, rises.length
           // Each rise as a monthly cost: the rise's share of the price, of what it costs a month.
@@ -548,7 +557,7 @@ export function subscriptionsPanel() {
           }))))),
     stopped.length > 0 && h('section', { class: 'fin-card', 'aria-labelledby': 'subs-stop-h' },
       h('div', { class: 'fin-card-head' }, h('h3', { id: 'subs-stop-h', class: 'fin-label' }, 'Looks cancelled ', h('span', { class: 'fin-count' }, String(stopped.length)))),
-      h('p', { class: 'fin-hint fin-pad-x' }, 'These were charged regularly but the last one is well overdue. If you didn’t cancel one, check it’s still being paid.'),
+      h('p', { class: 'fin-hint fin-pad-x' }, 'Their last charge is well overdue. If you didn’t cancel one, check it’s still being paid.'),
       h('div', { class: 'fin-scroll' }, h('table', { class: 'fin-table fin-stack' },
         h('caption', { class: 'fin-sr' }, 'Subscriptions that look cancelled'),
         h('thead', {}, h('tr', {}, ['Subscription', 'Price', 'Last charged', 'Was due'].map((t, i) =>
@@ -562,38 +571,20 @@ export function subscriptionsPanel() {
           h('td', { class: 'fin-r s-act' }, h('div', { class: 'fin-actions fin-row-actions' },
             find(x),
             button('Not a subscription', () => hide(x), 'secondary fin-btn-sm', { 'aria-label': `${x.description} isn’t a subscription` }))))))))),
-    h('p', { class: 'fin-hint fin-mt' }, 'Found in the last three years of payments: something charged at a steady rhythm (weekly, monthly, quarterly or yearly; a yearly one after two charges) for the same price each time, give or take 5% for foreign-currency charges, or with one price change. You can also tick “This is a subscription” on any schedule. Rent or a loan can look like one too; say “Not a subscription” and it won’t show again.',
-      hiddenCount > 0 && [' ', h('button', {
+    infoNote('How it’s worked out', 'Found in the last three years of payments: something charged at a steady rhythm (weekly, monthly, quarterly or yearly; a yearly one after two charges) for the same price each time, give or take 5% for foreign-currency charges, or with one price change. You can also tick “This is a subscription” on any schedule. Rent or a loan can look like one too; say “Not a subscription” and it won’t show again.'),
+    hiddenCount > 0 && h('p', { class: 'fin-hint' }, h('button', {
         type: 'button', class: 'fin-link fin-link-sm',
         onclick: () => {
           state.settings.hiddenSuggestions = (state.settings.hiddenSuggestions ?? []).filter((id) => !id.startsWith('sub|'));
           persist(); render(); say('Hidden subscriptions are back.');
         },
-      }, `Show the ${hiddenCount} you hid`)]));
+      }, `Show the ${hiddenCount} you hid`)));
 }
 
-export function renderSchedules() {
+// Plan → Schedules: suggestions from payments that repeat, and the schedules, soonest first.
+export function schedulesTab() {
   const list = [...state.schedules].sort((a, b) => a.nextDate.localeCompare(b.nextDate));
-  const subs = view.tab === 'subscriptions';
-  const pick = (t) => { setView({ name: 'scheduled', ...(t === 'subscriptions' && { tab: t }) }); render(`sched-tab-${t}`); };
-  const tabs = h('div', { class: 'fin-tabs', role: 'group', 'aria-label': 'Scheduled view' },
-    [['schedules', 'Schedules', 'clock'], ['subscriptions', 'Subscriptions', 'subscription']].map(([t, label, ic]) => h('button', {
-      type: 'button', class: 'fin-tab', 'aria-pressed': String(subs === (t === 'subscriptions')), 'data-key': `sched-tab-${t}`, onclick: () => pick(t),
-    }, icon(ic), label)));
-  if (subs) {
-    return h('div', {},
-      h('div', { class: 'fin-account-head' },
-        h('div', {}, h('h2', { class: 'fin-title' }, 'Scheduled'),
-          h('p', { class: 'fin-meta' }, 'Subscriptions found in your payments: what they cost, price rises, and ones that seem to have stopped.')),
-        button('Schedule a transaction', () => openScheduleDialog(), 'primary', { 'data-key': 'sched-add', 'aria-haspopup': 'dialog' })),
-      tabs, h('div', { class: 'fin-insights' }, subscriptionsPanel()));
-  }
-  return h('div', {},
-    h('div', { class: 'fin-account-head' },
-      h('div', {}, h('h2', { class: 'fin-title' }, 'Scheduled'),
-        h('p', { class: 'fin-meta' }, 'Recurring transactions. When one is due it shows on its account, where you enter or skip it.')),
-      button('Schedule a transaction', () => openScheduleDialog(), 'primary', { 'data-key': 'sched-add', 'aria-haspopup': 'dialog' })),
-    tabs,
+  return [
     suggestionsCard(),
     h('section', { class: 'fin-card' },
       list.length === 0
@@ -618,5 +609,5 @@ export function renderSchedules() {
                 due && button('Enter', () => enterScheduled(s, `sched-edit-${s.id}`), 'secondary fin-btn-sm', { 'aria-label': `Enter ${s.description}` }),
                 button('Edit', () => openScheduleDialog(s), 'secondary fin-btn-sm', { 'aria-label': `Edit ${s.description}`, 'data-key': `sched-edit-${s.id}` }),
                 button('Stop', () => deleteScheduled(s), 'danger fin-btn-sm', { 'aria-label': `Stop ${s.description}` }))));
-          }))))));
+          })))))];
 }

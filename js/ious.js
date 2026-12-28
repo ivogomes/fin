@@ -8,6 +8,7 @@ import { accountLabel, accountName, pickableAccounts } from './transactions.js';
 import {
   button, dialog, field, h, iconButton, input, money, readPref, say, select, shortDate, signed,
   tone, writePref,
+  infoNote,
 } from './ui.js';
 
 // ── IOUs ─────────────────────────────────────────────────────────────────────
@@ -98,8 +99,7 @@ export function renderIous() {
   const shown = showSettled ? people : people.filter((p) => balances.get(p.id) ?? 0);
   return h('div', {},
     h('div', { class: 'fin-account-head' },
-      h('div', {}, h('h2', { class: 'fin-title' }, 'IOUs'),
-        h('p', { class: 'fin-meta' }, 'Money you lent or borrowed, per person.')),
+      h('div', {}, h('h2', { class: 'fin-title' }, 'IOUs')),
       button('Add an IOU', () => openIouDialog(), 'primary', { 'data-key': 'iou-add', 'aria-haspopup': 'dialog' })),
     h('dl', { class: 'fin-stats' },
       h('div', {}, h('dt', {}, 'Owed to you'), h('dd', { class: 'fin-num fin-pos' }, money(owedToYou, 'EUR'))),
@@ -173,5 +173,5 @@ export function renderPerson(personId) {
               h('td', { class: 's-acc' }, t ? accountName(t.accountId) : h('span', { class: 'fin-muted' }, '—')),
               h('td', { class: 'fin-r s-act' }, h('div', { class: 'fin-row-actions' }, iconButton('trash', `Delete ${e.description}, ${shortDate(e.date)}`, () => deleteIou(e), { danger: true }))));
           }))))),
-    h('p', { class: 'fin-hint fin-mt' }, 'Positive amounts mean they owe you more; negative, less (or that you owe them).'));
+    infoNote('About the amounts', 'Positive amounts mean they owe you more; negative, less (or that you owe them).'));
 }

@@ -14,8 +14,8 @@ import { selectAll, upsert, remove, removeAll, currentUser, hasColumns, rpc } fr
 // camelCase in the app ↔ snake_case in the database.
 const TABLES = {
   categories: {
-    to: (c) => ({ id: c.id, name: c.name, parent_id: c.parentId ?? null }),
-    from: (r) => ({ id: r.id, name: r.name, parentId: r.parent_id ?? null }),
+    to: (c) => ({ id: c.id, name: c.name, parent_id: c.parentId ?? null, icon: c.icon ?? null }),
+    from: (r) => ({ id: r.id, name: r.name, parentId: r.parent_id ?? null, ...(r.icon && { icon: r.icon }) }),
   },
   accounts: {
     to: (a) => ({
@@ -171,7 +171,7 @@ export const missingTables = () => [...missing];
 // app, which asks for schema.sql to be run again.
 const NEW_COLUMNS = {
   accounts: ['credit_limit', 'card_network', 'statement_day', 'due_day', 'pay_from', 'low_balance', 'is_main', 'interest_rate',
-    'interest_every', 'interest_tax', 'investment_kind', 'opened_on', 'closed_on', 'institution', 'last_four', 'website', 'exclude_totals', 'loan_payments', 'loan_first', 'loan_changes', 'unlocks_on', 'gains_tax'], categories: ['parent_id'], transactions: ['category_ids', 'kind', 'splits', 'holding_id'], settings: ['fx', 'last_backup_at', 'backup_every', 'eodhd_api_key', 'hidden_suggestions', 'birth_year'], holdings: ['price_history', 'price_date', 'google_ticker', 'coin_id'], schedules: ['subscription', 'category_ids', 'website'], assets: ['loan_id'], budgets: ['assigned'] };
+    'interest_every', 'interest_tax', 'investment_kind', 'opened_on', 'closed_on', 'institution', 'last_four', 'website', 'exclude_totals', 'loan_payments', 'loan_first', 'loan_changes', 'unlocks_on', 'gains_tax'], categories: ['parent_id', 'icon'], transactions: ['category_ids', 'kind', 'splits', 'holding_id'], settings: ['fx', 'last_backup_at', 'backup_every', 'eodhd_api_key', 'hidden_suggestions', 'birth_year', 'overview_layout'], holdings: ['price_history', 'price_date', 'google_ticker', 'coin_id'], schedules: ['subscription', 'category_ids', 'website'], assets: ['loan_id'], budgets: ['assigned'] };
 let schemaOutdated = false;
 export const needsSchemaUpdate = () => schemaOutdated || missing.size > 0;
 // A database function the app calls doesn't take its arguments yet (schema.sql not run again).
@@ -184,6 +184,7 @@ const toSettingsRow = (s) => ({
   backup_every: s.backupEvery ?? 7,
   hidden_suggestions: s.hiddenSuggestions ?? [],
   birth_year: s.birthYear ?? null,
+  overview_layout: s.overviewLayout ?? null,
 });
 
 let state = null;
@@ -247,6 +248,7 @@ export async function load({ allTransactions: everything = false, today, until }
     backupEvery: s.backup_every ?? 7, // days between backup reminders; 0 = no reminders
     hiddenSuggestions: s.hidden_suggestions ?? [], // suggested schedules turned down
     birthYear: s.birth_year ?? null, // for the PPR deduction's age limit
+    overviewLayout: s.overview_layout ?? null, // the Overview's cards as arranged, { left, right }
   };
   snapshot();
   setSummaries(sums ?? []);

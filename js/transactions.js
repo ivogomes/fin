@@ -24,7 +24,7 @@ import { personName } from './ious.js';
 import { pageLink } from './overview.js';
 import { openScheduleDialog, subscriptionChip, upcomingItems, upcomingRows } from './schedules.js';
 import {
-  button, byCatLabel, catLabel, catOptions, category, field, h, hueOf, icon, iconButton, input, latestRate, setHueOrder,
+  button, byCatLabel, catIcon, catLabel, chipIcon, catOptions, category, field, h, hueOf, icon, iconButton, input, latestRate, setHueOrder,
   flag, isPhone, loader, money, monthLabel, num, say, select, shortDate, signed, status, tone,
   TX_TYPES, typeSwitch,
 } from './ui.js';
@@ -119,7 +119,7 @@ export function multiFilter({ key, label, all, many, options, picked, onChange, 
     });
     return h('li', { class: `fin-ms-item${o.child ? ' fin-option-child' : ''}`, 'data-text': normalize([o.label, o.sub].filter(Boolean).join(' ')) },
       h('label', { class: 'fin-check' }, box,
-        o.hue != null && h('span', { class: 'fin-cat-dot', 'data-hue': o.hue, 'aria-hidden': 'true' }),
+        o.hue != null && catIcon(o.value, { cls: 'fin-cat-icon fin-cat-icon--opt' }),
         h('span', { class: 'fin-option-main' }, o.label),
         o.sub && h('span', { class: 'fin-sub' }, o.sub)));
   });
@@ -442,13 +442,13 @@ export function txTable(rows, { caption, showBalance = false, showAccount = fals
     h('caption', { class: 'fin-sr' }, caption),
     h('thead', {}, h('tr', {},
       h('th', { scope: 'col', class: 'fin-tick-col' }, pageBox),
-      h('th', { scope: 'col' }, 'Date'),
-      h('th', { scope: 'col', class: 'fin-r' }, 'Amount'),
-      showBalance && h('th', { scope: 'col', class: 'fin-r' }, 'Balance'),
       h('th', { scope: 'col' }, 'Description'),
+      h('th', { scope: 'col' }, 'Date'),
       showAccount && h('th', { scope: 'col' }, 'Account'),
       h('th', { scope: 'col' }, 'Categories'),
+      h('th', { scope: 'col', class: 'fin-r' }, 'Amount'),
       inEur && h('th', { scope: 'col', class: 'fin-r' }, h('span', { class: 'fin-th-flag' }, flag('EUR'), 'In EUR')),
+      showBalance && h('th', { scope: 'col', class: 'fin-r' }, 'Balance'),
       h('th', { scope: 'col' }, h('span', { class: 'fin-sr' }, 'Actions')))),
     h('tbody', {}, upcoming?.(cols), rows.flatMap((t, i) => {
       const account = accOf(t);
@@ -468,20 +468,22 @@ export function txTable(rows, { caption, showBalance = false, showAccount = fals
           type: 'checkbox', class: 'fin-tick', checked: selected.has(t.id), 'aria-label': `Select ${label}`, 'data-key': `sel-${t.id}`,
           onchange: (e) => { if (e.target.checked) selected.add(t.id); else selected.delete(t.id); render(`sel-${t.id}`); },
         })),
-        // Date, amount and description: click (or Enter) to change just that, in place.
-        h('td', { class: 'fin-nowrap c-date' }, quickCell(t, 'date', label,
-          h('time', { datetime: t.date }, shortDate(t.date)))),
-        h('td', { class: `fin-r fin-num c-amt ${tone(t.amount)}` }, quickCell(t, 'amount', label,
-          kindMark(t),
-          signed(t.amount, cur))),
-        showBalance && h('td', { class: 'fin-r fin-num fin-muted c-bal' }, t.balance == null ? '' : money(t.balance, cur)),
-        h('td', { class: 'c-desc' }, quickCell(t, 'description', label, t.description),
+        // Description first, with its category's icon; then date, account and categories; the amount
+        // (and its balance after) at the end, so the figures line up down the right. Description, date
+        // and amount: click (or Enter) to change just that, in place.
+        h('td', { class: 'c-desc' }, txIcon(t), quickCell(t, 'description', label, t.description),
           subscriptionChip(t),
           t.kind === 'dividend' && h('span', { class: 'fin-sub' }, holdingOf(t.holdingId) ? `Dividend from ${holdingOf(t.holdingId).symbol}` : 'Dividend'),
           t.memo && h('span', { class: 'fin-sub' }, t.memo)),
+        h('td', { class: 'fin-nowrap c-date' }, quickCell(t, 'date', label,
+          h('time', { datetime: t.date }, shortDate(t.date)))),
         showAccount && accountColumn(t.accountId),
         h('td', { class: 'c-cat' }, categoryCell(t)),
+        h('td', { class: `fin-r fin-num c-amt ${tone(t.amount)}` }, quickCell(t, 'amount', label,
+          kindMark(t),
+          signed(t.amount, cur))),
         inEur && h('td', { class: 'fin-r fin-num fin-muted c-eur' }, cur === 'EUR' ? '' : t.rate == null ? 'pending' : signed(convert(t.amount, t.rate), 'EUR')),
+        showBalance && h('td', { class: 'fin-r fin-num fin-muted c-bal' }, t.balance == null ? '' : money(t.balance, cur)),
         h('td', { class: 'fin-r c-act' }, h('div', { class: 'fin-row-actions' },
           iconButton('edit', `Edit ${label}`, () => { setEditingTxId(t.id); render('tx-desc-edit'); }, { 'data-key': `tx-edit-${t.id}` }),
           iconButton('trash', `Delete ${label}`, () => deleteTransactions(new Set([t.id])), { danger: true }))));
@@ -671,7 +673,8 @@ export function transactionsSection(account) {
 // Every account's transactions in one list (archived ones too), laid out as an account's: what's
 // coming on top of the first page, then the past, newest first, with an Account column. No running
 // balance, as the accounts' don't add up in one currency. The Overview's All transactions.
-export function allAccountsSection() {
+// `filterScope` is whose filters its bar sets: Search's, so filtering it turns it into search results.
+export function allAccountsSection({ filterScope = 'all' } = {}) {
   const scope = 'all';
   const f = filterOf(scope);
   const filtered = filterActive(f);
@@ -699,7 +702,7 @@ export function allAccountsSection() {
   ].sort((a, b) => b.date.localeCompare(a.date));
   const total = ready ? txView.total + fresh.length : 0;
   const pages = Math.max(1, Math.ceil(total / TX_PAGE_SIZE));
-  if (ready && txPage > pages - 1) { setTxPage(pages - 1); return allAccountsSection(); }
+  if (ready && txPage > pages - 1) { setTxPage(pages - 1); return allAccountsSection({ filterScope }); }
   for (const id of selected) if (!rows.some((t) => t.id === id)) selected.delete(id);
   const upcoming = !filtered && txPage === 0
     ? (cols) => upcomingRows(null, { cols, inEur: false, showAccount: true })
@@ -710,7 +713,7 @@ export function allAccountsSection() {
       h('h3', { id: 'tx-h', class: 'fin-label' }, 'Transactions ', h('span', { class: 'fin-count' }, ready ? String(total) : '…')),
       h('div', { class: 'fin-actions' },
         button('Schedule…', () => openScheduleDialog(), 'secondary', { 'data-key': 'up-add', 'aria-haspopup': 'dialog' }))),
-    filterBar(scope, { showAccount: true }),
+    filterBar(filterScope, { showAccount: true }),
     selected.size > 0 && bulkBar(rows),
     pages > 1 && pager(txPage, pages, total, 'top'),
     !ready && rows.length === 0 && listError(scope, key)
@@ -786,10 +789,13 @@ export function renderSearch() {
   // Totals of what's found, in EUR (transfers left out, as they only move money around).
   const sums = ready ? view0.page : null;
   const net = sums ? Number(sums.in) - Number(sums.out) : 0;
+  const head = h('div', { class: 'fin-account-head' },
+    h('div', {}, h('h2', { class: 'fin-title', id: 'search-h', tabindex: '-1' }, 'Search')));
+  // Nothing searched for: every account's transactions, what's coming first (it was the Overview's
+  // All transactions). Its filter bar is Search's, so filtering shows the results below instead.
+  if (!active) return h('div', {}, head, allAccountsSection({ filterScope: 'search' }));
   return h('div', {},
-    h('div', { class: 'fin-account-head' },
-      h('div', {}, h('h2', { class: 'fin-title', id: 'search-h', tabindex: '-1' }, 'Search'),
-        h('p', { class: 'fin-meta' }, 'Find transactions across all your accounts, archived ones included.'))),
+    head,
     h('section', { class: 'fin-card', 'aria-labelledby': 'search-res-h' },
       h('div', { class: 'fin-card-head' },
         h('h3', { id: 'search-res-h', class: 'fin-label' }, 'Results ', ready && h('span', { class: 'fin-count' }, String(total))),
@@ -994,6 +1000,16 @@ export function iouLabel(entries) {
   }, `${type} · ${people.map(personName).join(', ')}`);
 }
 
+// The tile at the start of a transaction's row: its (first) category's icon, or what it is when it
+// has none (a transfer, an IOU, uncategorised).
+export function txIcon(t) {
+  if (t.transferId) return catIcon(null, { iconName: 'transfer', cls: 'fin-cat-icon fin-tx-icon' });
+  const ious = iousOf(t.id);
+  if (ious.length && ious[0].kind !== 'shared_bill') return catIcon(null, { iconName: 'people', cls: 'fin-cat-icon fin-tx-icon' });
+  const first = splitsOf(t)?.find((p) => p.categoryId)?.categoryId ?? categoriesOf(t)[0];
+  return catIcon(first && category(first) ? first : null, { iconName: first && category(first) ? null : 'cat-other', cls: 'fin-cat-icon fin-tx-icon' });
+}
+
 export function categoryCell(t) {
   if (t.transferId) {
     const partner = transferPartner(t);
@@ -1017,6 +1033,7 @@ export function categoryCell(t) {
     const cur = state.accounts.find((a) => a.id === t.accountId)?.currency ?? 'EUR';
     return h('div', { class: 'fin-cats fin-cats-compact', role: 'group', 'aria-label': `Split of ${t.description}` },
       [...parts].sort((a, b) => catLabel(a.categoryId).localeCompare(catLabel(b.categoryId))).map((p) => h('span', { class: 'fin-cat-chip fin-cat-chip--part', 'data-hue': p.categoryId ? hueOf(p.categoryId) : '0' },
+        chipIcon(p.categoryId),
         p.categoryId && category(p.categoryId) ? catLink(p.categoryId) : h('span', {}, catLabel(p.categoryId) || 'No category'),
         h('span', { class: 'fin-num fin-cat-amt' }, money(Math.abs(p.amount), cur)))),
       h('button', {
@@ -1086,7 +1103,7 @@ export function categoryCombo({ label, placeholder = '+ Category', exclude = () 
       onmousedown: (ev) => ev.preventDefault(), // keep focus in the box
       onclick: () => pick(i),
     },
-      h('span', { class: 'fin-cat-dot', 'data-hue': hueOf(c.id), 'aria-hidden': 'true' }),
+      catIcon(c.id, { cls: 'fin-cat-icon fin-cat-icon--opt' }),
       h('span', { class: 'fin-option-main' }, c.name),
       searching && parent(c) && h('span', { class: 'fin-sub' }, parent(c)))), createOption].filter(Boolean)
       : [h('li', { class: 'fin-option-none', role: 'presentation' }, typed ? 'No category matches' : 'No more categories')]));
@@ -1171,6 +1188,7 @@ export function categoryPicker(selected, { label, compact = false, onChange, pla
     combo.box.placeholder = ids.length ? '+' : placeholder?.() ?? '+ Category';
     // Shown alphabetically; `ids` keeps the order they were picked in (the first one counts in Insights).
     const chips = byCatLabel(ids).map((id, i) => h('span', { class: 'fin-cat-chip', 'data-hue': hueOf(id) },
+      chipIcon(id),
       linked && category(id) ? catLink(id) : h('span', {}, catLabel(id) || 'Deleted category'),
       h('button', {
         type: 'button', class: 'fin-cat-x', 'aria-label': `Remove ${catLabel(id) || 'category'}`,
@@ -1208,7 +1226,7 @@ export function kindMark(t) {
 const catLink = (id) => pageLink(catLabel(id), { name: 'search', cats: [id] }, 'fin-cat-link');
 
 export const catChips = (ids) => ids.length > 0 && h('div', { class: 'fin-cats' },
-  byCatLabel(ids).map((id) => h('span', { class: 'fin-cat-chip', 'data-hue': hueOf(id) }, h('span', {}, catLabel(id) || 'Deleted category'))));
+  byCatLabel(ids).map((id) => h('span', { class: 'fin-cat-chip', 'data-hue': hueOf(id) }, chipIcon(id), h('span', {}, catLabel(id) || 'Deleted category'))));
 
 // A labelled form row for a category picker (a group, so the label is its accessible name).
 export function pickerField(label, picker) {

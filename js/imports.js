@@ -15,7 +15,7 @@ import { isXls, readXls } from './xls.js';
 import { readXlsx } from './xlsx.js';
 import { accountLabel, holdingOf, needEverything } from './transactions.js';
 import {
-  button, catLabel, category, field, h, icon, input, money, say, select, shortDate, signed, tone,
+  button, catLabel, category, field, h, icon, infoNote, input, money, say, select, shortDate, signed, tone,
 } from './ui.js';
 
 // ── CSV import and export ────────────────────────────────────────────────────
@@ -169,7 +169,8 @@ export function buxferSection() {
     const file = input({ type: 'file', accept: '.csv,text/csv', multiple: true, 'data-key': 'bux-file' });
     file.addEventListener('change', () => file.files.length && readBuxferFiles(file.files));
     return h('section', { class: 'fin-card fin-pad', 'aria-labelledby': 'bux-h' }, head,
-      h('p', { class: 'fin-hint' }, 'Select the CSV files from Buxfer’s export together: accounts, transactions, investments and reminders. Accounts keep their type and currency, transfers stay linked, holdings keep their prices, and you can check every balance against Buxfer before importing.'),
+      h('p', { class: 'fin-hint' }, 'Select all the CSV files from Buxfer’s export at once. You can check every balance against Buxfer before importing.'),
+      infoNote('What comes over', 'Accounts, transactions, investments and reminders. Accounts keep their type and currency, transfers stay linked and holdings keep their prices.'),
       h('div', { class: 'fin-grid' }, field('Buxfer export files', file)));
   }
 
@@ -282,7 +283,8 @@ export function ftSection() {
     const file = input({ type: 'file', accept: '.csv,.xls,.xlsx,.txt,.tsv,text/csv,text/plain', 'data-key': 'ft-file' });
     file.addEventListener('change', () => file.files[0] && readFtFile(file.files[0]));
     return h('section', { class: 'fin-card fin-pad', 'aria-labelledby': 'settings-h' }, head,
-      h('p', { class: 'fin-hint' }, 'Every buy and sell with its date, units and price, from either the transactions export of an FT.com portfolio, or a fund’s movements list (a pension fund’s “ListagemMovimentos”, with Data, Fundo, Operação, Nº UPs and Valor UP). They become the lots of the account’s holdings, which then show what they cost and what you’ve gained, and give the net-worth history real values over time. Holdings are matched by ticker or name and created when missing; a fund from a movements list is priced by hand, starting at its latest unit value. Importing the same file again adds nothing.'),
+      h('p', { class: 'fin-hint' }, 'Every buy and sell, from an FT.com portfolio’s transactions export or a fund’s movements list. Importing the same file again adds nothing.'),
+      infoNote('How it’s used', 'A movements list is a pension fund’s “ListagemMovimentos”, with Data, Fundo, Operação, Nº UPs and Valor UP. Each buy and sell becomes a lot of the account’s holdings, which then show what they cost and what you’ve gained, and give the net-worth history real values over time. Holdings are matched by ticker or name and created when missing; a fund from a movements list is priced by hand, starting at its latest unit value.'),
       investments.length === 0 ? h('p', { class: 'fin-notice' }, 'Add an investment account first.') : h('div', { class: 'fin-grid' }, field('Export file', file)));
   }
   const d = ftDraft;
@@ -336,7 +338,7 @@ export function importSection() {
     const file = input({ type: 'file', accept: IMPORT_ACCEPT, 'data-key': 'import-file' });
     file.addEventListener('change', () => file.files[0] && readImportFile(file.files[0]));
     return h('section', { class: 'fin-card fin-pad', 'aria-labelledby': 'import-h' }, head,
-      h('p', { class: 'fin-hint' }, 'A bank statement as OFX or QFX, or as CAMT.053 or CAMT.052 (the XML many European banks export), or any CSV or Excel (.xlsx or .xls) file with a date, a description and an amount. For a CSV or Excel file you choose which column is which. Either way you see a preview before anything is saved.'),
+      h('p', { class: 'fin-hint' }, 'A bank statement (OFX, QFX, CAMT.053 or CAMT.052), or a CSV or Excel file with a date, a description and an amount. You see a preview before anything is saved.'),
       h('div', { class: 'fin-grid' }, field('Statement or CSV file', file)));
   }
 

@@ -28,6 +28,20 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
+/* Softer cards: rounder corners and a soft, wide shadow instead of a border. In light mode the shadow
+   separates a card from the page; dark surfaces barely cast one, so there they keep a quiet border. */
+:root {
+  --f-bg: #F0F3F2;
+  --f-radius: 16px;
+  --f-shadow: 0 1px 2px rgb(16 24 20 / 0.04), 0 6px 20px rgb(16 24 20 / 0.06);
+  --f-shadow-hover: 0 2px 4px rgb(16 24 20 / 0.05), 0 10px 28px rgb(16 24 20 / 0.09);
+  --f-card-border: transparent;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --f-card-border: var(--f-border); --f-shadow-hover: 0 2px 4px rgb(0 0 0 / 0.35), 0 10px 28px rgb(0 0 0 / 0.35); }
+}
+:root[data-theme="dark"] { --f-card-border: var(--f-border); --f-shadow-hover: 0 2px 4px rgb(0 0 0 / 0.35), 0 10px 28px rgb(0 0 0 / 0.35); }
+
 body {
   margin: 0;
   background: var(--f-bg);
@@ -243,7 +257,10 @@ body {
   padding: 16px 10px 24px;
   background: var(--f-surface);
   border-right: 1px solid var(--f-border);
+  /* Scrolls without a scrollbar showing. */
+  scrollbar-width: none;
 }
+.fin-side::-webkit-scrollbar { display: none; }
 
 /* At most 1320px wide, centred in the space next to the account panel on wide screens. */
 .fin-main { justify-self: center; width: 100%; min-width: 0; max-width: 1320px; padding: 32px 40px 72px; }
@@ -266,32 +283,37 @@ body {
   margin: 0 6px 14px;
   padding: 4px 6px;
 }
-/* With a figure (net worth), the head becomes the panel's one bold element. */
+/* With a figure (net worth), the head is the panel's top section: no card, the big figure leads,
+   a line under it parting it from the accounts. */
 .fin-side-head:has(.fin-num) {
-  padding: 16px 18px;
-  border-radius: var(--f-radius);
-  background: var(--f-hero);
-  color: var(--f-hero-ink);
-  box-shadow: var(--f-shadow);
+  margin: -16px -10px 14px;
+  padding: 20px 22px 18px;
+  border-bottom: 1px solid var(--f-border);
+  color: var(--f-text);
 }
-.fin-side-title { margin: 0; font-size: 13px; font-weight: 500; opacity: 0.85; }
-/* The net-worth card is a button that opens the Net worth page. */
+.fin-side-title { margin: 0; font-size: 13px; font-weight: 500; color: var(--f-muted); }
+/* The net-worth section is a button that opens the Net worth page. */
 .fin-side-head--link {
-  width: calc(100% - 12px);
+  width: calc(100% + 20px);
   border: 0;
+  border-bottom: 1px solid var(--f-border);
+  border-radius: 0;
+  background: transparent;
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  transition: background-color 0.12s ease;
 }
-.fin-side-head--link:hover { box-shadow: 0 4px 16px rgb(16 24 20 / 0.18); }
-.fin-side-head--link[aria-current="page"] { box-shadow: 0 0 0 2px var(--f-surface), 0 0 0 4px var(--f-accent); }
+.fin-side-head--link:hover { background: var(--f-hover); }
+.fin-side-head--link[aria-current="page"] { background: var(--f-accent-soft); box-shadow: inset 3px 0 0 var(--f-accent); }
+.fin-side-head--link:focus-visible { outline: 2px solid var(--f-accent); outline-offset: -2px; }
 /* How it changed since yesterday: a small line under the figure, on the card's own colours. */
-.fin-side-day { margin-top: 2px; font-size: 12px; font-variant-numeric: tabular-nums; opacity: 0.85; }
-.fin-side-day.is-up, .fin-side-day.is-down { opacity: 1; }
+.fin-side-day { margin-top: 2px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--f-muted); }
+.fin-side-day.is-up { color: var(--f-pos); }
+.fin-side-day.is-down { color: var(--f-neg); }
 .fin-side-day [aria-hidden], .fin-stat-day [aria-hidden] { font-size: 9px; vertical-align: 1px; }
 .fin-stat-day { font-weight: 600; font-variant-numeric: tabular-nums; }
-.fin-side-head:not(:has(.fin-num)) .fin-side-title { font-size: 18px; font-weight: 600; opacity: 1; letter-spacing: -0.01em; }
+.fin-side-head:not(:has(.fin-num)) .fin-side-title { font-size: 18px; font-weight: 600; color: var(--f-text); letter-spacing: -0.01em; }
 .fin-side-head .fin-num { font-size: 24px; font-weight: 650; letter-spacing: -0.02em; color: inherit; }
 .fin-side-note { margin: 0 12px 12px; font-size: 12px; color: var(--f-muted); }
 
@@ -306,6 +328,7 @@ body {
 .fin-group--loan { --tint-bg: #FBE7EA; --tint-ink: #9B2C3E; }
 .fin-group--savings { --tint-bg: #E2F0F1; --tint-ink: #0F5E6B; }
 .fin-group--assets { --tint-bg: #FDECE1; --tint-ink: #9E4719; }
+.fin-side-link { --tint-bg: #FBF2D9; --tint-ink: #82600C; }
 @media (prefers-color-scheme: dark) {
   :where(:root:not([data-theme="light"])) .fin-group { --tint-bg: rgb(160 175 185 / 0.16); --tint-ink: #BAC6CD; }
   :where(:root:not([data-theme="light"])) .fin-group--cash { --tint-bg: rgb(90 200 130 / 0.16); --tint-ink: #93DDAE; }
@@ -315,6 +338,7 @@ body {
   :where(:root:not([data-theme="light"])) .fin-group--loan { --tint-bg: rgb(240 110 130 / 0.16); --tint-ink: #F4A6B3; }
   :where(:root:not([data-theme="light"])) .fin-group--savings { --tint-bg: rgb(91 191 181 / 0.16); --tint-ink: #8AD8CF; }
   :where(:root:not([data-theme="light"])) .fin-group--assets { --tint-bg: rgb(245 150 90 / 0.16); --tint-ink: #F5B78F; }
+  :where(:root:not([data-theme="light"])) .fin-side-link { --tint-bg: rgb(230 190 80 / 0.16); --tint-ink: #EBCB7C; }
 }
 :where(:root[data-theme="dark"]) .fin-group { --tint-bg: rgb(160 175 185 / 0.16); --tint-ink: #BAC6CD; }
 :where(:root[data-theme="dark"]) .fin-group--cash { --tint-bg: rgb(90 200 130 / 0.16); --tint-ink: #93DDAE; }
@@ -324,6 +348,7 @@ body {
 :where(:root[data-theme="dark"]) .fin-group--loan { --tint-bg: rgb(240 110 130 / 0.16); --tint-ink: #F4A6B3; }
 :where(:root[data-theme="dark"]) .fin-group--savings { --tint-bg: rgb(91 191 181 / 0.16); --tint-ink: #8AD8CF; }
 :where(:root[data-theme="dark"]) .fin-group--assets { --tint-bg: rgb(245 150 90 / 0.16); --tint-ink: #F5B78F; }
+:where(:root[data-theme="dark"]) .fin-side-link { --tint-bg: rgb(230 190 80 / 0.16); --tint-ink: #EBCB7C; }
 
 .fin-group-head {
   display: flex;
@@ -423,6 +448,25 @@ nav .fin-account { padding-left: 12px; }
 :is(.fin-side, .fin-side-list) .fin-account[aria-current="page"] .fin-num { color: inherit; }
 
 .fin-side-foot { padding: 12px 6px 0; }
+/* IOUs below the account groups: laid out like a group's head, as a link to its page. */
+.fin-side-link {
+  position: relative; display: flex; align-items: center; gap: 10px; margin-top: 19px; padding: 8px 10px; border-radius: var(--f-radius-sm);
+  color: var(--f-text); text-decoration: none; font-size: 14px; font-weight: 600;
+}
+/* Like a group's head: its total in the text colour (red when you owe), and a chevron, pointing on
+   to the IOUs page rather than opening a list. */
+.fin-side-link .fin-num { font-size: 13px; font-weight: 600; color: var(--f-text); }
+.fin-side-link .fin-num.fin-neg { color: var(--f-neg); }
+.fin-side-link::after {
+  content: ''; flex: none; width: 6px; height: 6px; margin: 0 4px 0 2px;
+  border-right: 1.5px solid var(--f-muted); border-bottom: 1.5px solid var(--f-muted);
+  transform: rotate(-45deg);
+}
+/* A line above IOUs, parting them from the accounts. */
+.fin-side-link::before { content: ''; position: absolute; left: 4px; right: 4px; top: -10px; border-top: 1px solid var(--f-border); }
+.fin-side-link .fin-group-label { flex: 1; }
+.fin-side-link:hover { background: var(--f-hover); }
+.fin-side-link[aria-current="page"] { background: var(--f-accent-soft); }
 .fin-side-foot .fin-btn { width: 100%; border-style: dashed; color: var(--f-muted); }
 .fin-side-foot .fin-btn:hover { color: var(--f-accent-strong); border-color: var(--f-accent); }
 
@@ -477,15 +521,12 @@ nav .fin-account { padding-left: 12px; }
   min-width: 0;
   padding: 16px 18px;
   background: var(--f-surface);
-  border: 1px solid var(--f-border);
+  border: 1px solid var(--f-card-border);
   border-radius: var(--f-radius);
   box-shadow: var(--f-shadow);
 }
-.fin-stats > div:first-child { border-color: color-mix(in srgb, var(--f-accent) 35%, var(--f-border)); }
-/* A page's most important figure (net worth, an account's balance, what assets are worth): on a light
-   accent tint, bigger. */
-.fin-stat-key { background: var(--f-accent-soft); border-color: color-mix(in srgb, var(--f-accent) 35%, var(--f-border)); }
-.fin-stats > .fin-stat-key { background: var(--f-accent-soft); }
+/* A page's most important figure (net worth, an account's balance, what assets are worth): a plain
+   card like the others, its figure bigger. */
 /* An account's balance: red below zero, warning yellow below the account's "Warn below". */
 .fin-stat-key.is-neg { background: var(--f-danger-soft); border-color: color-mix(in srgb, var(--f-neg) 40%, var(--f-border)); }
 .fin-stats > .fin-stat-key.is-neg { background: var(--f-danger-soft); }
@@ -649,7 +690,7 @@ textarea.fin-input { resize: vertical; }
 .fin-card {
   margin-top: 24px;
   background: var(--f-surface);
-  border: 1px solid var(--f-border);
+  border: 1px solid var(--f-card-border);
   border-radius: var(--f-radius);
   box-shadow: var(--f-shadow);
 }
@@ -689,7 +730,7 @@ textarea.fin-input { resize: vertical; }
   z-index: 1;
   width: min(26rem, 100%);
   padding: 28px;
-  border: 1px solid var(--f-border);
+  border: 1px solid var(--f-card-border);
   border-radius: 20px;
   background: var(--f-surface);
   box-shadow: var(--f-shadow-lg);
@@ -915,32 +956,32 @@ textarea.fin-input { resize: vertical; }
 .fin-cat-link { color: inherit; text-decoration: none; border-radius: 4px; }
 .fin-cat-link:hover { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .fin-cat-link:focus-visible { outline: 2px solid var(--f-accent); outline-offset: 2px; }
-:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="1"] { --chip-bg: #E6EEFB; --chip-ink: #2A4F9E; }
-:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="2"] { --chip-bg: #EFE9FB; --chip-ink: #5B3FA6; }
-:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="3"] { --chip-bg: #FBE8F1; --chip-ink: #9E2D66; }
-:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="4"] { --chip-bg: #FDECE1; --chip-ink: #9E4719; }
-:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="5"] { --chip-bg: #FBF2D9; --chip-ink: #82600C; }
-:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="6"] { --chip-bg: #E3F3E8; --chip-ink: #1D6B3C; }
-:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="7"] { --chip-bg: #ECEFF1; --chip-ink: #44535D; }
+:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="1"] { --chip-bg: #E6EEFB; --chip-ink: #2A4F9E; }
+:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="2"] { --chip-bg: #EFE9FB; --chip-ink: #5B3FA6; }
+:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="3"] { --chip-bg: #FBE8F1; --chip-ink: #9E2D66; }
+:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="4"] { --chip-bg: #FDECE1; --chip-ink: #9E4719; }
+:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="5"] { --chip-bg: #FBF2D9; --chip-ink: #82600C; }
+:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="6"] { --chip-bg: #E3F3E8; --chip-ink: #1D6B3C; }
+:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="7"] { --chip-bg: #ECEFF1; --chip-ink: #44535D; }
 @media (prefers-color-scheme: dark) {
-  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar) { --chip-bg: rgb(91 191 181 / 0.16); --chip-ink: #8AD8CF; }
-  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="1"] { --chip-bg: rgb(110 150 240 / 0.18); --chip-ink: #A9C2F7; }
-  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="2"] { --chip-bg: rgb(160 130 240 / 0.18); --chip-ink: #C7B5F6; }
-  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="3"] { --chip-bg: rgb(240 120 170 / 0.16); --chip-ink: #F2A9C9; }
-  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="4"] { --chip-bg: rgb(245 150 90 / 0.16); --chip-ink: #F5B78F; }
-  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="5"] { --chip-bg: rgb(230 190 80 / 0.16); --chip-ink: #EBCB7C; }
-  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="6"] { --chip-bg: rgb(90 200 130 / 0.16); --chip-ink: #93DDAE; }
-  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="7"] { --chip-bg: rgb(160 175 185 / 0.16); --chip-ink: #BAC6CD; }
+  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-spend-seg, .fin-ring) { --chip-bg: rgb(91 191 181 / 0.16); --chip-ink: #8AD8CF; }
+  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="1"] { --chip-bg: rgb(110 150 240 / 0.18); --chip-ink: #A9C2F7; }
+  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="2"] { --chip-bg: rgb(160 130 240 / 0.18); --chip-ink: #C7B5F6; }
+  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="3"] { --chip-bg: rgb(240 120 170 / 0.16); --chip-ink: #F2A9C9; }
+  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="4"] { --chip-bg: rgb(245 150 90 / 0.16); --chip-ink: #F5B78F; }
+  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="5"] { --chip-bg: rgb(230 190 80 / 0.16); --chip-ink: #EBCB7C; }
+  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="6"] { --chip-bg: rgb(90 200 130 / 0.16); --chip-ink: #93DDAE; }
+  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="7"] { --chip-bg: rgb(160 175 185 / 0.16); --chip-ink: #BAC6CD; }
   :where(:root:not([data-theme="light"])) .fin-tag--iou { background: rgb(230 190 80 / 0.16); color: #EBCB7C; }
 }
 :where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar) { --chip-bg: rgb(91 191 181 / 0.16); --chip-ink: #8AD8CF; }
-:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="1"] { --chip-bg: rgb(110 150 240 / 0.18); --chip-ink: #A9C2F7; }
-:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="2"] { --chip-bg: rgb(160 130 240 / 0.18); --chip-ink: #C7B5F6; }
-:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="3"] { --chip-bg: rgb(240 120 170 / 0.16); --chip-ink: #F2A9C9; }
-:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="4"] { --chip-bg: rgb(245 150 90 / 0.16); --chip-ink: #F5B78F; }
-:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="5"] { --chip-bg: rgb(230 190 80 / 0.16); --chip-ink: #EBCB7C; }
-:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="6"] { --chip-bg: rgb(90 200 130 / 0.16); --chip-ink: #93DDAE; }
-:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="7"] { --chip-bg: rgb(160 175 185 / 0.16); --chip-ink: #BAC6CD; }
+:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="1"] { --chip-bg: rgb(110 150 240 / 0.18); --chip-ink: #A9C2F7; }
+:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="2"] { --chip-bg: rgb(160 130 240 / 0.18); --chip-ink: #C7B5F6; }
+:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="3"] { --chip-bg: rgb(240 120 170 / 0.16); --chip-ink: #F2A9C9; }
+:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="4"] { --chip-bg: rgb(245 150 90 / 0.16); --chip-ink: #F5B78F; }
+:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="5"] { --chip-bg: rgb(230 190 80 / 0.16); --chip-ink: #EBCB7C; }
+:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="6"] { --chip-bg: rgb(90 200 130 / 0.16); --chip-ink: #93DDAE; }
+:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="7"] { --chip-bg: rgb(160 175 185 / 0.16); --chip-ink: #BAC6CD; }
 :where(:root[data-theme="dark"]) .fin-tag--iou { background: rgb(230 190 80 / 0.16); color: #EBCB7C; }
 /* A chip with no × (one that only shows) is padded evenly, the same height as one with it. */
 .fin-cat-chip:not(:has(.fin-cat-x)) { padding: 2px 10px; min-height: 22px; }
@@ -1453,8 +1494,8 @@ a.fin-break-link:focus-visible { outline: none; box-shadow: var(--f-ring); borde
   padding: 24px;
   background: var(--f-surface);
   color: var(--f-text);
-  border: 1px solid var(--f-border);
-  border-radius: 16px;
+  border: 1px solid var(--f-card-border);
+  border-radius: 20px;
   box-shadow: var(--f-shadow-lg);
 }
 .fin-dialog::backdrop { background: rgb(10 16 14 / 0.45); backdrop-filter: blur(2px); }
@@ -1530,7 +1571,7 @@ a.fin-break-link:focus-visible { outline: none; box-shadow: var(--f-ring); borde
 .fin-option:hover, .fin-option[aria-selected="true"] { background: var(--f-accent-soft); }
 .fin-option-main { display: block; }
 /* Category matches: a dot in the family's colour, the name, and the parent's name after it. */
-.fin-option-cat { display: flex; align-items: baseline; gap: 8px; }
+.fin-option-cat { display: flex; align-items: center; gap: 8px; }
 .fin-option-cat .fin-option-main { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fin-option-cat .fin-sub { margin-left: auto; white-space: nowrap; }
 .fin-option-child { padding-left: 22px; }
@@ -1637,7 +1678,7 @@ a.fin-break-link:focus-visible { outline: none; box-shadow: var(--f-ring); borde
 /* Alerts (Heads up): one card, a row per alert, each led by a round badge in its level's colour. */
 .fin-alerts ul {
   margin: 20px 0 0; padding: 0; list-style: none;
-  background: var(--f-surface); border: 1px solid var(--f-border); border-radius: var(--f-radius); box-shadow: var(--f-shadow);
+  background: var(--f-surface); border: 1px solid var(--f-card-border); border-radius: var(--f-radius); box-shadow: var(--f-shadow);
 }
 .fin-alert { --alert: var(--f-accent-strong); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 16px; font-size: 13px; }
 .fin-alert + .fin-alert { border-top: 1px solid var(--f-border); }
@@ -1722,8 +1763,6 @@ a.fin-break-link:focus-visible { outline: none; box-shadow: var(--f-ring); borde
 /* ── Overview ─────────────────────────────────────────── */
 .fin-overview .fin-stats { margin-top: 20px; }
 .fin-overview > .fin-card, .fin-overview > .fin-notice { margin-top: 20px; }
-.fin-overview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 20px; margin-top: 20px; align-items: start; }
-.fin-overview-grid > .fin-card { margin: 0; }
 .fin-coming { margin: 0; padding: 0 0 6px; list-style: none; border-top: 1px solid var(--f-border); }
 .fin-coming-row {
   display: grid;
@@ -1739,41 +1778,27 @@ a.fin-break-link:focus-visible { outline: none; box-shadow: var(--f-ring); borde
 .fin-coming-what .fin-sub { font-weight: 400; }
 .fin-coming-actions { justify-content: flex-end; }
 .fin-coming-actions:empty { display: none; }
-.fin-ov-cats { margin: 10px 0 12px; padding: 0; list-style: none; }
-.fin-ov-cat { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 8px 0; }
-.fin-ov-cat + .fin-ov-cat { border-top: 1px solid var(--f-border); }
-.fin-ov-cat-name { font-weight: 500; font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fin-ov-cat-amt { text-align: right; font-weight: 500; font-size: 13px; }
-.fin-ov-cat-amt .fin-sub { font-weight: 400; }
-.fin-ov-bars { grid-column: 1 / -1; display: grid; gap: 3px; }
-.fin-ov-bar { display: block; width: var(--w, 0%); height: 7px; border-radius: 0 4px 4px 0; }
-.fin-ov-bar-now { background: var(--f-chart-out); }
-.fin-ov-bar-prev { height: 4px; background: var(--f-cat-other); }
+/* Spending this month: one bar split by category, then the biggest with icon, amount and change. */
+.fin-spend-bar { display: flex; gap: 2px; height: 12px; margin: 12px 0 6px; border-radius: 999px; overflow: hidden; }
+:where(.fin-spend-seg) { --chip-ink: #0F5E6B; }
+.fin-spend-seg { flex: 1 1 0; min-width: 4px; background: var(--chip-ink); }
+.fin-spend-seg.is-plain { background: var(--f-cat-other); }
+.fin-spend-list { margin: 6px 0 4px; padding: 0; list-style: none; }
+.fin-spend-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 7px 0; }
+.fin-spend-row + .fin-spend-row { border-top: 1px solid var(--f-border); }
+.fin-spend-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; font-size: 13px; }
+.fin-spend-name .fin-sub { margin-left: 6px; font-weight: 400; }
+.fin-spend-amt { font-weight: 600; font-size: 13px; text-align: right; }
+.fin-spend-delta { min-width: 4.5rem; padding: 2px 8px; border-radius: 999px; background: var(--f-hover); color: var(--f-muted); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; }
+.fin-spend-delta.is-more { background: var(--f-danger-soft); color: var(--f-neg); }
+.fin-spend-delta.is-less { background: color-mix(in srgb, var(--f-pos) 14%, transparent); color: var(--f-pos); }
+.fin-spend-foot { margin: 2px 0 8px; }
 .fin-key-prev { background: var(--f-cat-other); }
-.fin-ov-cards { margin: 8px 0 0; padding: 0; list-style: none; }
-.fin-ov-cards li + li { border-top: 1px solid var(--f-border); }
-.fin-ov-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px 12px;
-  width: 100%;
-  padding: 10px 6px;
-  border: 0;
-  border-radius: var(--f-radius-sm);
-  background: transparent;
-  color: var(--f-text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.fin-ov-card:hover { background: var(--f-hover); }
-.fin-ov-card .fin-account-name { font-weight: 500; }
-.fin-ov-card .fin-usage, .fin-ov-card .fin-sub { grid-column: 1 / -1; }
 
 /* ── Phone and small screens ──────────────────────────── */
 .fin-side-toggle, .fin-fab, .fin-tabbar, .fin-back, .fin-me-phone, .fin-filter-toggle, .fin-stack-label { display: none; }
 /* The accounts list as a page (phones): the side panel's content in a card. */
-.fin-side-list { margin-top: 20px; padding: 12px 6px; background: var(--f-surface); border: 1px solid var(--f-border); border-radius: var(--f-radius); }
+.fin-side-list { margin-top: 20px; padding: 12px 6px; background: var(--f-surface); border: 1px solid var(--f-card-border); border-radius: var(--f-radius); box-shadow: var(--f-shadow); }
 
 @media (max-width: 52rem) {
   /* The header: logo, save status and your avatar on one line, clear of the notch. The sections
@@ -1874,7 +1899,7 @@ a.fin-break-link:focus-visible { outline: none; box-shadow: var(--f-ring); borde
   }
   .fin-side-toggle::after { content: '▾'; margin-left: auto; color: var(--f-muted); }
   .fin-side-toggle[aria-expanded="true"]::after { content: '▴'; }
-  .fin-side { display: none; position: static; height: auto; margin: 8px 16px 0; border: 1px solid var(--f-border); border-radius: var(--f-radius); }
+  .fin-side { display: none; position: static; height: auto; margin: 8px 16px 0; border: 1px solid var(--f-card-border); border-radius: var(--f-radius); box-shadow: var(--f-shadow); }
   .fin-side.is-open:not([hidden]) { display: block; }
   /* Room at the bottom for the tab bar and the + button. */
   .fin-main { padding: 16px max(16px, env(safe-area-inset-right)) calc(150px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
@@ -2236,6 +2261,27 @@ label > .fin-flag { margin-right: 6px; }
 
 /* Savings goals (Insights → Goals): what's saved against the target, a bar, and the pace. */
 .fin-goals-actions { justify-content: flex-end; margin-bottom: 16px; }
+/* The Overview has two or three figures: they share the row rather than leave gaps. */
+.fin-overview .fin-stats { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+/* The Overview's cards: two columns on a wide screen, each card right under the one above. In one
+   column the columns dissolve (display: contents) and the cards take their order from fin-ov-N. */
+.fin-overview-cols { display: flex; flex-direction: column; gap: 20px; margin-top: 20px; }
+.fin-overview-col { display: contents; }
+.fin-ov-slot > .fin-card { margin: 0; }
+.fin-ov-slot:empty { display: none; }
+/* Arranging: each card gets a bar above it with its name and arrows; the cards are outlined. */
+.fin-ov-slot.is-arranging { padding: 6px; border-radius: calc(var(--f-radius) + 6px); outline: 2px dashed color-mix(in srgb, var(--f-accent) 45%, transparent); outline-offset: -2px; }
+.fin-arrange-bar { display: flex; align-items: center; gap: 2px; padding: 2px 6px 8px; }
+.fin-arrange-name { flex: 1; font-weight: 600; font-size: 13px; }
+.fin-arrange-bar .fin-icon-btn { opacity: 1; }
+.fin-arrange-bar .fin-icon-btn:disabled { opacity: 0.3; cursor: default; }
+.fin-arrange-empty { color: var(--f-muted); }
+@media (min-width: 64rem) {
+  .fin-overview-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .fin-overview-col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+}
+/* The Overview's net worth: only on a phone, where the side panel (which shows it) isn't. */
+@media (min-width: 52.0625rem) { .fin-stats > .fin-stat-phone { display: none; } }
 .fin-goal .fin-card-head > div:first-child { min-width: 0; }
 .fin-goal-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fin-goal-figures { margin: 0; font-size: 15px; }
@@ -2248,7 +2294,7 @@ label > .fin-flag { margin-right: 6px; }
 .fin-goal-chart { margin-top: 12px; }
 .fin-goal-ring { width: 96px; height: 96px; display: block; flex: none; }
 .fin-goal-ring circle, .fin-goal-ring path { fill: none; stroke-linecap: round; }
-.fin-goal-ring-track { stroke: var(--f-border); }
+.fin-goal-ring-track { stroke: color-mix(in srgb, var(--goal) 16%, transparent); }
 .fin-goal-ring-done { stroke: var(--goal); }
 .fin-goal-ring-ahead { stroke: var(--goal); stroke-opacity: 0.3; }
 .fin-goal-ring-pct { fill: var(--f-text); font: 650 20px var(--font-sans); font-variant-numeric: tabular-nums; }
@@ -2283,6 +2329,22 @@ label > .fin-flag { margin-right: 6px; }
 .fin-budget-th { padding-block: 10px; font-size: 13px; color: var(--f-muted); }
 .fin-budget-th + .fin-budgets .fin-budget:first-child { border-top: 1px solid var(--f-border); }
 .fin-budget-name { font-weight: 550; }
+/* An envelope: its ring (spent of available, in the category's colour; amber ahead of the month's
+   pace, red over; the dot is how far through the month it is) with the category's icon inside. */
+.fin-budget-env { display: flex; align-items: center; gap: 12px; min-width: 0; }
+:where(.fin-ring) { --chip-ink: #0F5E6B; }
+.fin-ring { --ring: var(--chip-ink); position: relative; display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; }
+.fin-ring[data-level="mid"] { --ring: var(--f-warn); }
+.fin-ring[data-level="high"] { --ring: var(--f-neg); }
+.fin-ring > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fin-ring > svg > :is(circle, path) { fill: none; stroke-linecap: round; }
+.fin-ring-track { stroke: color-mix(in srgb, var(--chip-ink) 16%, transparent); }
+.fin-ring-fill { stroke: var(--ring); }
+.fin-ring > svg > .fin-ring-mark { fill: var(--f-text); stroke: var(--f-surface); stroke-width: 1.2; }
+.fin-ring-center { position: relative; display: grid; place-items: center; }
+.fin-ring-icon { display: grid; place-items: center; color: var(--chip-ink); }
+.fin-ring-icon .fin-icon { width: 17px; height: 17px; }
+.fin-ring[data-level="high"] .fin-ring-icon { color: var(--f-neg); }
 .fin-budget-assign { width: 100%; text-align: right; }
 @media (max-width: 40rem) {
   .fin-budget-th { display: none; }
@@ -2314,6 +2376,7 @@ label > .fin-flag { margin-right: 6px; }
 /* Subscriptions: a month of charges as a calendar. A day with a charge is a tile in its category's
    colour (data-hue, as category chips), with the subscription's initial. */
 .fin-subcal { padding: 16px 18px 18px; }
+.fin-subcal-foot { margin: 12px 0 0; text-align: right; }
 .fin-subcal-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .fin-subcal-head .fin-label { margin: 0; text-transform: capitalize; }
 .fin-subcal-total { padding: 3px 10px; border-radius: 999px; background: var(--f-danger-soft); color: var(--f-neg); font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
@@ -2339,6 +2402,14 @@ img.fin-subcal-mark { width: 26px; height: 26px; border-radius: 7px; object-fit:
 .fin-sub-name { display: inline-flex; align-items: center; gap: 8px; }
 .fin-sub-logo { width: 22px; height: 22px; flex: none; border-radius: 6px; object-fit: contain; }
 .fin-site-hint { display: flex; align-items: center; gap: 8px; }
+/* infoNote: a page's small print, folded away behind a quiet ⓘ line. */
+.fin-about { margin-top: 18px; }
+.fin-about > summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; color: var(--f-muted); font-size: 13px; border-radius: 6px; }
+.fin-about > summary::-webkit-details-marker { display: none; }
+.fin-about > summary:hover { color: var(--f-text); }
+.fin-about > summary .fin-icon { width: 15px; height: 15px; }
+.fin-about[open] > summary { color: var(--f-text); }
+.fin-about > .fin-hint { margin: 8px 0 0; max-width: 70ch; }
 /* An account's logo by its name on its page (when it has a website). */
 .fin-account-logo { width: 32px; height: 32px; flex: none; border-radius: 8px; object-fit: contain; }
 .fin-sub-logo.is-letter { display: inline-grid; place-items: center; font-size: 12px; font-weight: 750; background: color-mix(in srgb, var(--f-muted) 14%, transparent); color: var(--f-muted); }
@@ -2352,3 +2423,89 @@ img.fin-subcal-mark { width: 26px; height: 26px; border-radius: 7px; object-fit:
   img.fin-subcal-mark { width: 20px; height: 20px; }
   .fin-subcal-tile .fin-subcal-num { top: 2px; left: 4px; }
 }
+
+/* A category's icon on a tile in its colour (catIcon). Plain ones (transfers, IOUs, uncategorised)
+   are grey. In a transaction row it sits at the start of the description, the text beside it. */
+.fin-cat-icon {
+  --chip-bg: #E2F0F1; --chip-ink: #0F5E6B;
+  display: inline-grid; place-items: center; flex: none;
+  width: 32px; height: 32px; border-radius: 10px;
+  background: var(--chip-bg); color: var(--chip-ink);
+}
+.fin-cat-icon .fin-icon { width: 18px; height: 18px; }
+.fin-cat-icon.is-plain { --chip-bg: color-mix(in srgb, var(--f-muted) 13%, transparent); --chip-ink: var(--f-muted); }
+/* The description leads the row: it gets room before the other columns. */
+.fin-tx-table td.c-desc { min-width: 14rem; }
+.fin-table td.c-desc:has(> .fin-tx-icon) { position: relative; padding-left: 58px; }
+.fin-table td.c-desc > .fin-tx-icon { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); }
+/* Stacked rows on a phone: a smaller tile, beside the description line. */
+@media (max-width: 40rem) {
+  .fin-tx-table td.c-desc { min-width: 0; }
+  .fin-table td.c-desc:has(> .fin-tx-icon) { padding-left: 34px; }
+  .fin-table td.c-desc > .fin-tx-icon { left: 0; width: 26px; height: 26px; border-radius: 8px; }
+  .fin-table td.c-desc > .fin-tx-icon .fin-icon { width: 15px; height: 15px; }
+}
+.fin-cat-icon--sm { width: 26px; height: 26px; border-radius: 8px; margin-right: 8px; vertical-align: middle; }
+.fin-cat-icon--sm .fin-icon { width: 15px; height: 15px; }
+/* A category chip's icon, in the chip's colour. */
+.fin-cat-chip-icon { display: inline-flex; margin: 0 4px 0 -3px; }
+.fin-cat-chip-icon .fin-icon { width: 13px; height: 13px; stroke-width: 2; }
+/* The category picker's options: a small tile before each name. */
+.fin-cat-icon--opt { width: 22px; height: 22px; border-radius: 7px; }
+.fin-cat-icon--opt .fin-icon { width: 13px; height: 13px; }
+/* Insights' category list: each category's icon on a tint of its slice's colour. */
+.fin-break-ico { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: color-mix(in srgb, var(--slot, var(--f-cat-other)) 16%, transparent); color: var(--slot, var(--f-muted)); }
+.fin-break-ico[data-slot="none"] { --slot: var(--f-cat-other); }
+.fin-break-ico .fin-icon { width: 15px; height: 15px; }
+.fin-break-row--dot.fin-break-row--ico { grid-template-columns: 26px minmax(7rem, 1fr) auto 3rem; }
+.fin-break-children .fin-break-row--dot.fin-break-child { grid-template-columns: 26px minmax(7rem, 1fr) auto 3rem; }
+/* Settings → Categories: the icon picker, a grid of tiles (radio buttons underneath). */
+.fin-icon-pick { flex: 1 1 100%; margin: 4px 0 12px; padding: 0; border: 0; min-width: 0; }
+.fin-icon-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.fin-icon-opt { position: relative; display: inline-flex; align-items: center; gap: 6px; border-radius: 12px; padding: 2px; cursor: pointer; }
+.fin-icon-opt input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.fin-icon-opt.is-auto { padding-right: 10px; background: color-mix(in srgb, var(--f-muted) 10%, transparent); }
+.fin-icon-auto { font-size: 13px; font-weight: 600; }
+.fin-icon-opt:has(input:checked) { box-shadow: 0 0 0 2px var(--f-accent); }
+.fin-icon-opt:has(input:focus-visible) { outline: 2px solid var(--f-accent); outline-offset: 2px; }
+.fin-icon-opt:hover .fin-cat-icon { filter: brightness(0.96); }
+
+/* The Overview's trend cards (net worth, investments today): a big figure, the change, a sparkline
+   or the biggest movers. Up is green, down red (the sparkline follows). */
+.fin-trend .fin-card-head { padding-bottom: 4px; }
+.fin-trend .fin-seg { margin: 0; padding: 2px; }
+.fin-trend .fin-seg-btn { padding: 3px 10px; font-size: 12px; }
+.fin-seg-btn[aria-pressed="true"] { background: var(--f-surface); color: var(--f-text); box-shadow: 0 1px 2px rgb(16 24 20 / 0.1); }
+.fin-trend-body { padding: 0 20px 16px; }
+.fin-trend-now { margin: 0; font-size: 28px; font-weight: 650; letter-spacing: -0.02em; }
+.fin-trend-change { margin: 2px 0 10px; font-size: 13px; font-weight: 500; }
+.fin-spark { display: block; width: 100%; height: 56px; color: var(--f-muted); }
+.fin-trend.is-up .fin-spark { color: var(--f-pos); }
+.fin-trend.is-down .fin-spark { color: var(--f-neg); }
+.fin-spark-line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.fin-spark-area { fill: currentColor; opacity: 0.1; stroke: none; }
+.fin-trend-foot { margin: 10px 0 0; text-align: right; }
+.fin-movers { list-style: none; margin: 4px 0 0; padding: 0; border-top: 1px solid var(--f-border); }
+.fin-movers li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--f-border); }
+.fin-mover-name { min-width: 0; overflow: hidden; }
+.fin-mover-name .fin-sub { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fin-mover-pct { padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.fin-mover-pct.is-up { background: color-mix(in srgb, var(--f-pos) 14%, transparent); color: var(--f-pos); }
+.fin-mover-pct.is-down { background: var(--f-danger-soft); color: var(--f-neg); }
+
+/* ── Motion ───────────────────────────────────────────────
+   Entrances are run from JS (animateIn in ui.js), once per page. These are the small hover lifts,
+   only when the system doesn't ask for reduced motion. */
+.fin-spend-bar { transform-origin: left center; }
+@media (prefers-reduced-motion: no-preference) {
+  .fin-subcal-tile { transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease; }
+  .fin-subcal-tile:hover { transform: translateY(-2px); box-shadow: var(--f-shadow-hover); }
+  .fin-ring { transition: transform 0.15s ease; }
+  .fin-budget:hover .fin-ring { transform: scale(1.06); }
+}
+
+/* An account's balance card: the last 30 days' line under the figure, green when it rose. */
+.fin-stat-spark { margin: 8px -4px -4px; }
+.fin-stat-spark .fin-spark { height: 40px; }
+.fin-stat-spark.is-up .fin-spark { color: var(--f-pos); }
+.fin-stat-spark.is-down .fin-spark { color: var(--f-neg); }

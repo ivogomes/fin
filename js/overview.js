@@ -1,20 +1,21 @@
 // The Overview: where things stand, alerts, what's coming up, this month's spending, credit cards.
 
 import { today } from './market.js';
-import { REFUNDS_UNMATCHED, assetValuations, frequencyLabel, occurrences } from './model.js';
-import { accountAlerts, alertsBox, cardPayments, payCard, renderWelcome, statementOf } from './accounts.js';
+import { persist } from './store.js';
+import { REFUNDS_UNMATCHED, assetValuations, frequencyLabel, interleaveLayout, moveCard, occurrences, overviewLayout } from './model.js';
+import { accountAlerts, alertsBox, cardPayments, payCard, renderWelcome } from './accounts.js';
 import {
-  accountValue, byName, cardMark, limitUse, netWorthNow, quickAdd, render, selectAccount, setTxPage, setView,
-  state, urlOf, usageBar, view,
+  netWorthNow, quickAdd, render, setTxPage, setView, state, urlOf, view,
 } from './app.js';
 import { backupToDrive, driveBackupDue, driveFailed, driveOn } from './backups.js';
-import { insightsFor, sinceYesterday, transactionsLoaded } from './insights.js';
+import { insightsFor, netWorthTrendCard, sinceYesterday, transactionsLoaded } from './insights.js';
+import { investmentsTodayCard } from './holdings.js';
 import {
   cardIcon, daysFromToday, deleteScheduled, dueLabel, enterScheduled, scheduleAccounts, scheduleCardIcon, scheduleSuggestions,
-  skipScheduled, subEur, subscriptionChip, subscriptionsFound,
+  skipScheduled, subEur, subscriptionCalendar, subscriptionChip, subscriptionsFound,
 } from './schedules.js';
 import { accountName, allAccountsSection, selected, transferPartner } from './transactions.js';
-import { button, catLabel, h, icon, loader, money, shortDate, signed, tone } from './ui.js';
+import { button, catIcon, catLabel, category, countUp, h, hueOf, icon, iconButton, loader, money, readPref, say, shortDate, signed, tone, writePref } from './ui.js';
 
 // ── overview ─────────────────────────────────────────────────────────────────
 
@@ -54,52 +55,84 @@ export function renderOverview() {
   const head = h('div', { class: 'fin-account-head' },
     h('div', {}, h('h2', { class: 'fin-title', id: 'overview-h', tabindex: '-1' }, 'Overview'),
       h('p', { class: 'fin-meta' }, new Date(`${now}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))),
-    button('Add transactions', quickAdd, 'primary', { 'data-key': 'ov-add', 'aria-haspopup': 'dialog' }));
+    h('div', { class: 'fin-actions' },
+      state.accounts.length > 0 && button(arranging ? 'Done' : 'Arrange', () => { arranging = !arranging; render('ov-arrange'); say(arranging ? 'Arranging the cards: move each with its arrows.' : 'Done arranging.'); },
+        arranging ? 'primary' : 'secondary', { 'data-key': 'ov-arrange', 'aria-pressed': String(arranging) }),
+      !arranging && button('Add transactions', quickAdd, 'primary', { 'data-key': 'ov-add', 'aria-haspopup': 'dialog' })));
   if (state.accounts.length === 0) return h('div', { class: 'fin-overview' }, head, renderWelcome());
-  // Summary, or every account's transactions in one list.
-  const all = view.tab === 'transactions';
-  const pick = (t) => {
-    setView({ name: 'overview', ...(t === 'transactions' && { tab: t }) });
-    setTxPage(0);
-    selected.clear();
-    render(`ov-tab-${t}`);
-  };
-  const tabs = h('div', { class: 'fin-tabs', role: 'group', 'aria-label': 'Overview view' },
-    [['summary', 'Summary', 'layers'], ['transactions', 'All transactions', 'list']].map(([t, label, ic]) => h('button', {
-      type: 'button', class: 'fin-tab', 'aria-pressed': String(all === (t === 'transactions')), 'data-key': `ov-tab-${t}`, onclick: () => pick(t),
-    }, icon(ic), label)));
-  if (all) {
-    return h('div', { class: 'fin-overview' }, head, tabs,
-      allAccountsSection());
-  }
+  // Every account's transactions in one list is Search with nothing searched for.
 
   return h('div', { class: 'fin-overview' },
-    head, tabs, [
+    head, [
       alertsBox(overviewAlerts()),
       h('dl', { class: 'fin-stats' },
-        h('div', { class: `fin-stat-key${nw.total < 0 ? ' is-neg' : ''}` }, h('dt', {}, 'Net worth'), h('dd', { class: tone(nw.total) }, money(nw.total, 'EUR')),
+        // Net worth only on a phone: elsewhere the side panel's card, beside this, shows it.
+        h('div', { class: `fin-stat-key fin-stat-phone${nw.total < 0 ? ' is-neg' : ''}` }, h('dt', {}, 'Net worth'), h('dd', { class: tone(nw.total), ...countUp('ov-networth', nw.total, 'EUR') }, money(nw.total, 'EUR')),
           // How it changed since yesterday, as on the side panel's card.
           since && h('p', { class: `fin-stat-note fin-stat-day ${tone(since.day)}` },
             since.day !== 0 && h('span', { 'aria-hidden': 'true' }, since.day > 0 ? '▲ ' : '▼ '), since.text),
-          h('p', { class: 'fin-stat-note' }, nw.unconverted ? `${nw.unconverted} account(s) waiting for exchange rates` : 'across your open accounts, in EUR')),
-        h('div', {}, h('dt', {}, 'Spent this month'), h('dd', { class: 'fin-neg' }, r ? money(r.expenses, 'EUR') : '…'),
+          nw.unconverted > 0 && h('p', { class: 'fin-stat-note' }, `${nw.unconverted} account(s) waiting for exchange rates`)),
+        h('div', {}, h('dt', {}, 'Spent this month'), h('dd', { class: 'fin-neg', ...(r ? countUp('ov-spent', r.expenses, 'EUR') : {}) }, r ? money(r.expenses, 'EUR') : '…'),
           h('p', { class: 'fin-stat-note' }, r && p ? vsLast(r.expenses, p.expenses) : 'working it out…')),
-        h('div', {}, h('dt', {}, 'Income this month'), h('dd', { class: 'fin-pos' }, r ? money(r.income, 'EUR') : '…'),
-          h('p', { class: 'fin-stat-note' }, r && p ? vsLast(r.income, p.income) : 'working it out…')),
-        // What the subscriptions found cost a month (yearly ones spread over twelve).
-        (() => {
-          const subs = subscriptionsFound()?.filter((x) => x.status === 'active');
-          return h('div', {}, h('dt', {}, 'Subscriptions'),
-            h('dd', { class: 'fin-neg' }, subs ? money(subs.reduce((sum, x) => sum + subEur(x, x.monthly), 0), 'EUR') : '…'),
-            h('p', { class: 'fin-stat-note' }, subs
-              ? [`a month, ${subs.length} found · `, pageLink('See them', { name: 'scheduled', tab: 'subscriptions' }, 'fin-link fin-link-sm')]
-              : 'working it out…'));
-        })()),
-      comingUpCard(),
-      h('div', { class: 'fin-overview-grid' },
-        r && p ? monthCategoriesCard(r, p, sameDays) : h('section', { class: 'fin-card' }, loader('Working out this month…')),
-        creditCardsCard()),
+        h('div', {}, h('dt', {}, 'Income this month'), h('dd', { class: 'fin-pos', ...(r ? countUp('ov-income', r.income, 'EUR') : {}) }, r ? money(r.income, 'EUR') : '…'),
+          h('p', { class: 'fin-stat-note' }, r && p ? vsLast(r.income, p.income) : 'working it out…'))),
+      overviewCards({
+        coming: () => comingUpCard(),
+        subs: () => {
+          const subs = subscriptionsFound();
+          return subs === undefined ? h('section', { class: 'fin-card' }, loader('Looking for subscriptions…'))
+            : subscriptionCalendar(subs.filter((x) => x.status === 'active'), { onOverview: true });
+        },
+        spending: () => (r && p ? monthCategoriesCard(r, p, sameDays) : h('section', { class: 'fin-card' }, loader('Working out this month…'))),
+        networth: () => netWorthTrendCard(),
+        investments: () => investmentsTodayCard(),
+      }),
     ]);
+}
+
+// The Overview's cards, in two columns, each card straight under the one above (no rows to line
+// up), as arranged: Arrange (in the page's head) gives each card arrows to move it up, down, or to
+// the other column. The layout is saved with your account (settings.overview_layout), so it's the
+// same on every device; one arranged in this browser before that is taken over once. In one column (narrower screens) the cards
+// go turn about, left's first, right's first… (CSS order), and up and down move through that list.
+const OVERVIEW_CARDS = {
+  coming: 'Coming up', subs: 'Subscriptions', spending: 'Spending this month',
+  networth: 'Net worth', investments: 'Investments today',
+};
+const DEFAULT_LAYOUT = { left: ['coming', 'spending', 'investments'], right: ['subs', 'networth'] };
+const twoColumns = () => matchMedia('(min-width: 64rem)').matches;
+let arranging = false;
+function overviewCards(renderers) {
+  const local = readPref('finance:overview-layout', null);
+  if (local && !state.settings.overviewLayout) { state.settings.overviewLayout = overviewLayout(local, DEFAULT_LAYOUT); persist(); }
+  if (local) writePref('finance:overview-layout', null);
+  const layout = overviewLayout(state.settings.overviewLayout, DEFAULT_LAYOUT);
+  const flat = interleaveLayout(layout);
+  const single = !twoColumns();
+  const move = (key, dir) => {
+    state.settings.overviewLayout = moveCard(layout, key, dir, { single });
+    persist();
+    render(`ov-move-${key}-${dir}`);
+    say(`${OVERVIEW_CARDS[key]} moved ${dir === 'left' || dir === 'right' ? `to the ${dir}` : dir}.`);
+  };
+  const slot = (key, side, i) => {
+    const card = renderers[key]?.();
+    const name = OVERVIEW_CARDS[key];
+    // Where it can go: in one column, through the one list; in two, its column and the other one.
+    const at = single ? flat.indexOf(key) : i;
+    const last = single ? flat.length - 1 : layout[side].length - 1;
+    const bar = arranging && h('div', { class: 'fin-arrange-bar', role: 'group', 'aria-label': `Move ${name}` },
+      h('span', { class: 'fin-arrange-name' }, name),
+      [['up', 'Move up', 'chevron-up', at === 0], ['down', 'Move down', 'chevron-down', at === last],
+        ...(single ? [] : [['left', 'Move to the left column', 'chevron-left', side === 'left'], ['right', 'Move to the right column', 'chevron-right', side === 'right']])]
+        .map(([dir, label, ic, off]) => iconButton(ic, `${label}: ${name}`, () => move(key, dir), { disabled: off, 'data-key': `ov-move-${key}-${dir}` })));
+    return h('div', { class: `fin-ov-slot${arranging ? ' is-arranging' : ''}`, style: `order: ${flat.indexOf(key)}`, 'data-card': key },
+      bar,
+      // While arranging, a card with nothing to show still has a place, so it can be moved.
+      card ?? (arranging && h('section', { class: 'fin-card fin-pad fin-arrange-empty' }, `${name}: nothing to show right now.`)));
+  };
+  return h('div', { class: 'fin-overview-cols' },
+    ['left', 'right'].map((side) => h('div', { class: 'fin-overview-col' }, layout[side].map((key, i) => slot(key, side, i)))));
 }
 
 // Everything due in the next two weeks, across accounts: scheduled dates (with Enter and Skip for
@@ -125,7 +158,7 @@ export function comingUpCard() {
   return h('section', { class: 'fin-card', 'aria-labelledby': 'coming-h' },
     h('div', { class: 'fin-card-head' },
       h('h3', { id: 'coming-h', class: 'fin-label' }, `Coming up, next ${OVERVIEW_DAYS} days `, h('span', { class: 'fin-count' }, String(items.length))),
-      pageLink('All schedules ›', { name: 'scheduled' }, 'fin-link fin-link-sm')),
+      pageLink('All schedules ›', { name: 'plan' }, 'fin-link fin-link-sm')),
     !plannedReady && items.length === 0 ? loader('Looking ahead…')
       : items.length === 0 ? h('p', { class: 'fin-empty fin-pad' }, 'Nothing scheduled or dated in the next two weeks.')
         : h('ul', { class: 'fin-coming' }, items.map((it) => {
@@ -153,59 +186,45 @@ export function comingUpCard() {
         })));
 }
 
-// This month's spending by top-level category, against last month up to the same day.
+// This month's spending by top-level category: one bar split by category (in their colours), then
+// the biggest ones with their icon, amount and how that compares with last month up to the same day.
 export function monthCategoriesCard(r, p, sameDays) {
-  const rows = r.spending.filter((c) => c.amount > 0).slice(0, 6);
-  const top = Math.max(1, ...rows.map((c) => c.amount), ...rows.map((c) => p.spending.find((x) => x.id === c.id)?.amount ?? 0));
+  const all = r.spending.filter((c) => c.amount > 0);
+  const rows = all.slice(0, 5);
+  const total = all.reduce((n, c) => n + c.amount, 0);
+  const rest = total - rows.reduce((n, c) => n + c.amount, 0);
   const name = (id) => (id === REFUNDS_UNMATCHED ? 'Refunds with no expense category' : id ? catLabel(id) || 'Deleted category' : 'Uncategorised');
-  const bar = (amount, cls) => {
-    const el = h('span', { class: `fin-ov-bar ${cls}`, 'aria-hidden': 'true' });
-    el.style.setProperty('--w', `${Math.max(0.5, (amount / top) * 100).toFixed(1)}%`);
+  const real = (id) => id && id !== REFUNDS_UNMATCHED && category(id);
+  const seg = (amount, id, label) => {
+    const el = h('span', { class: `fin-spend-seg${real(id) ? '' : ' is-plain'}`, 'data-hue': real(id) ? hueOf(id) : null, title: `${label}: ${money(amount, 'EUR')}` });
+    el.style.flexGrow = String(amount);
     return el;
   };
+  const delta = (now, before) => {
+    if (!before) return h('span', { class: 'fin-spend-delta is-new' }, 'new');
+    const d = now - before;
+    if (Math.abs(d) < 100) return h('span', { class: 'fin-spend-delta' }, 'same');
+    // Spending more than last month is the bad direction: red up, green down.
+    return h('span', { class: `fin-spend-delta ${d > 0 ? 'is-more' : 'is-less'}`, title: `${money(before, 'EUR')} by now last month` },
+      h('span', { 'aria-hidden': 'true' }, d > 0 ? '▲ ' : '▼ '), `${d > 0 ? '+' : '−'}${money(Math.abs(d), 'EUR')}`);
+  };
   return h('section', { class: 'fin-card fin-pad', 'aria-labelledby': 'ov-cat-h' },
-    h('div', { class: 'fin-chart-head' },
-      h('h3', { id: 'ov-cat-h', class: 'fin-label' }, 'Spending this month'),
-      h('ul', { class: 'fin-legend', 'aria-label': 'Legend' },
-        h('li', {}, h('span', { class: 'fin-key fin-key-out' }), 'this month'),
-        h('li', {}, h('span', { class: 'fin-key fin-key-prev' }), sameDays))),
-    rows.length === 0 ? h('p', { class: 'fin-empty' }, 'No spending yet this month.')
-      : h('ul', { class: 'fin-ov-cats' }, rows.map((c) => {
+    h('h3', { id: 'ov-cat-h', class: 'fin-label' }, 'Spending this month'),
+    rows.length === 0 ? h('p', { class: 'fin-empty' }, 'No spending yet this month.') : [
+      h('div', { class: 'fin-spend-bar', 'aria-hidden': 'true', 'data-anim': 'bar:spend' },
+        rows.map((c) => seg(c.amount, c.id, name(c.id))), rest > 0 && seg(rest, null, 'Everything else')),
+      h('ul', { class: 'fin-spend-list' }, rows.map((c) => {
         const before = p.spending.find((x) => x.id === c.id)?.amount ?? 0;
-        return h('li', { class: 'fin-ov-cat' },
-          h('span', { class: 'fin-ov-cat-name' }, name(c.id)),
-          h('span', { class: 'fin-num fin-ov-cat-amt' }, money(c.amount, 'EUR'),
-            h('span', { class: 'fin-sub' }, before ? `${money(before, 'EUR')} by now last month` : 'none by now last month')),
-          h('span', { class: 'fin-ov-bars' }, bar(c.amount, 'fin-ov-bar-now'), bar(before, 'fin-ov-bar-prev')));
+        return h('li', { class: 'fin-spend-row' },
+          catIcon(real(c.id) ? c.id : null, { iconName: real(c.id) ? null : 'cat-other' }),
+          h('span', { class: 'fin-spend-name' }, name(c.id),
+            h('span', { class: 'fin-sub' }, `${Math.round((c.amount / total) * 100)}%`)),
+          h('span', { class: 'fin-num fin-spend-amt' }, money(c.amount, 'EUR')),
+          delta(c.amount, before));
       })),
+      h('p', { class: 'fin-sub fin-spend-foot' }, `Changes compare with ${sameDays}.`),
+    ],
     pageLink('More in Insights ›', { name: 'insights' }, 'fin-link fin-link-sm'));
-}
-
-// Each open credit card: what's owed and, with a limit, how much of it is used and what's left.
-export function creditCardsCard() {
-  const cards = state.accounts.filter((a) => a.type === 'credit' && !a.archived).sort(byName);
-  if (!cards.length) return null;
-  return h('section', { class: 'fin-card fin-pad', 'aria-labelledby': 'ov-cards-h' },
-    h('h3', { id: 'ov-cards-h', class: 'fin-label' }, 'Credit cards'),
-    h('ul', { class: 'fin-ov-cards' }, cards.map((a) => {
-      const value = accountValue(a);
-      const use = limitUse(a, value);
-      return h('li', {},
-        h('button', { type: 'button', class: 'fin-ov-card', onclick: () => selectAccount(a.id) },
-          h('span', { class: 'fin-account-name' }, cardMark(a), a.name),
-          h('span', { class: `fin-num ${value < 0 ? 'fin-neg' : ''}` }, value < 0 ? `${money(-value, a.currency)} owed` : value > 0 ? `${money(value, a.currency)} in your favour` : 'nothing owed'),
-          use && usageBar(use),
-          use && h('span', { class: 'fin-sub' }, use.left < 0
-            ? `${money(-use.left, a.currency)} over the limit`
-            : `${money(use.left, a.currency)} available · ${use.used}% of ${money(a.creditLimit, a.currency)} used`),
-          (() => {
-            const st = statementOf(a);
-            if (!st) return null;
-            return h('span', { class: 'fin-sub' }, st.owed === 0 ? `Statement of ${shortDate(st.close)}: nothing to pay`
-              : st.left === 0 ? `Statement of ${shortDate(st.close)}: paid`
-                : `${money(st.left, a.currency)} to pay${st.due ? ` by ${shortDate(st.due)}` : ''}`);
-          })()));
-    })));
 }
 
 // The Overview's alerts, most pressing first: schedules left overdue, the accounts' own (low
@@ -238,7 +257,7 @@ export function overviewAlerts() {
     return [{
       level: 'revalue',
       text: `${x.name} was last valued on ${shortDate(last.date)}${last.bought ? ' (its purchase)' : ''}; what it’s worth since is an estimate.`,
-      action: button('Value it', () => { setView({ name: 'assets' }); render(); }, 'secondary fin-btn-sm', { 'aria-label': `Value ${x.name} now` }),
+      action: button('Value it', () => { setView({ name: 'insights', tab: 'assets' }); render(); }, 'secondary fin-btn-sm', { 'aria-label': `Value ${x.name} now` }),
     }];
   });
   return [...overdue, ...accountAlerts(), driveAlert(), ...stopped, ...revalue, recurringAlert()].filter(Boolean);
@@ -262,6 +281,6 @@ export function recurringAlert() {
   return {
     level: 'recurring',
     text: `${list.length} payment${list.length === 1 ? '' : 's'} look${list.length === 1 ? 's' : ''} recurring but ${list.length === 1 ? 'has' : 'have'} no schedule: ${list.slice(0, 3).map((x) => x.description).join(', ')}${list.length > 3 ? '…' : ''}.`,
-    action: pageLink('Review them', { name: 'scheduled' }, 'fin-btn secondary fin-btn-sm'),
+    action: pageLink('Review them', { name: 'plan' }, 'fin-btn secondary fin-btn-sm'),
   };
 }

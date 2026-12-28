@@ -216,12 +216,12 @@ function goalRing(g, f, level) {
   const ahead = f.projected != null && f.left > 0 ? Math.min(1, Math.max(share, f.projected / g.target)) : share;
   const arc = (from, to) => {
     if (to - from <= 0) return null;
-    if (to - from >= 0.9999) return svgEl('circle', { cx: C, cy: C, r: R, 'stroke-width': W });
+    if (to - from >= 0.9999) return svgEl('circle', { cx: C, cy: C, r: R, 'stroke-width': W, transform: `rotate(-90 ${C} ${C})` });
     const pt = (t) => `${(C + R * Math.sin(t * 2 * Math.PI)).toFixed(2)},${(C - R * Math.cos(t * 2 * Math.PI)).toFixed(2)}`;
     return svgEl('path', { d: `M${pt(from)}A${R},${R} 0 ${to - from > 0.5 ? 1 : 0} 1 ${pt(to)}`, 'stroke-width': W });
   };
   const svg = svgEl('svg', {
-    viewBox: `0 0 ${S} ${S}`, class: 'fin-goal-ring', 'data-level': level, role: 'progressbar', 'aria-label': `${g.name}: saved`,
+    viewBox: `0 0 ${S} ${S}`, class: 'fin-goal-ring', 'data-level': level, 'data-anim': `ring:goal-${g.id}`, role: 'progressbar', 'aria-label': `${g.name}: saved`,
     'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(share * 100)),
   });
   svg.append(svgEl('circle', { cx: C, cy: C, r: R, 'stroke-width': W, class: 'fin-goal-ring-track' }));

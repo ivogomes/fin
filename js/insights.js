@@ -9,17 +9,17 @@ import {
 } from './model.js';
 import { missingTables, persist, transactionsComplete } from './store.js';
 import { counted, investmentGain } from './accounts.js';
-import { accountValue, latestClose, loadHistory, render, setView, state, totalsOf, view } from './app.js';
-import { assetsInEur } from './assets.js';
-import { renderBudgets } from './budgets.js';
-import { renderGoals } from './goals.js';
+import { INSIGHT_TABS, accountValue, latestClose, loadHistory, render, setView, state, totalsOf, view } from './app.js';
+import { assetsInEur, renderAssets } from './assets.js';
 import { pageLink } from './overview.js';
 import { chartTip, lotsOfHolding, timeChart } from './holdings.js';
 import { fetchTransactions, ratesArg, renderWhenIdle } from './transactions.js';
 import {
-  button, catLabel, category, field, h, hideAmounts, icon, input, isPhone, latestRate, loader,
+  button, catIconName, catLabel, category, field, h, hideAmounts, icon, input, isPhone, latestRate, loader,
   money, monthLabel, num, numLocale, readPref, say, select, fullDate, shortDate, shownQty, signed,
-  tone, writePref,
+  sparkline, tone, writePref,
+  infoNote, countUp,
+
 } from './ui.js';
 
 // ── insights ─────────────────────────────────────────────────────────────────
@@ -230,16 +230,19 @@ const categorySearch = (search, id) => {
 function breakdownList(rows, total, search, dot, extra = []) {
   const share = (amount) => (total > 0 ? `${Math.round((amount / total) * 100)}%` : '');
   const dotEl = (attrs) => h('span', { class: 'fin-dot', 'data-slot': 'none', ...attrs, 'aria-hidden': 'true' });
+  // A category's row: its icon on a tint of its slice's colour (the dot's place).
+  const iconOf = (id) => (id === DIVIDENDS ? 'coin' : id === REFUNDS_UNMATCHED ? 'refund' : catIconName(id));
+  const icoEl = (id, attrs) => h('span', { class: 'fin-break-ico', 'data-slot': 'none', ...attrs, 'aria-hidden': 'true' }, icon(iconOf(id)));
   // A row's name opens its transactions (not the row of an opening list, whose name opens it, nor a
   // parent's own part, without a category of its own to search for).
   const searchOf = (id) => categorySearch(search, id);
-  const row = (label, amount, child, to, attrs) => h('div', { class: `fin-break-row fin-break-row--dot${child ? ' fin-break-child' : ''}` },
-    child ? h('span', { 'aria-hidden': 'true' }) : dotEl(attrs),
+  const row = (label, amount, child, to, attrs, id) => h('div', { class: `fin-break-row fin-break-row--dot${child ? ' fin-break-child' : ''}${id !== undefined && !child ? ' fin-break-row--ico' : ''}` },
+    child ? h('span', { 'aria-hidden': 'true' }) : id !== undefined ? icoEl(id, attrs) : dotEl(attrs),
     to ? pageLink(label, to, 'fin-break-name fin-break-link') : h('span', { class: 'fin-break-name' }, label),
     h('span', { class: 'fin-num fin-break-amt' }, money(amount, 'EUR')),
     h('span', { class: 'fin-num fin-break-pct fin-muted' }, share(amount)));
   const line = (id, amount, child = false, { linked = true } = {}) =>
-    row(child ? (category(id)?.name ?? catName(id)) : catName(id), amount, child, linked && searchOf(id), child ? null : dot(id));
+    row(child ? (category(id)?.name ?? catName(id)) : catName(id), amount, child, linked && searchOf(id), child ? null : dot(id), id);
   return h('ul', { class: 'fin-break' },
     rows.map((c) => h('li', {},
       c.children.length
@@ -528,9 +531,7 @@ export function cashflowSankey(r, searchSpend, searchEarn) {
   return h('section', { class: 'fin-card fin-pad', 'aria-labelledby': 'sankey-h' },
     h('div', { class: 'fin-chart-head' }, h('h3', { id: 'sankey-h', class: 'fin-label' }, 'Where the money went')),
     wrap,
-    h('p', { class: 'fin-hint' }, narrow
-      ? 'Income on the left, spending on the right. Tap a category to see its transactions.'
-      : 'Income on the left, spending and its subcategories on the right. Click a category to see its transactions.'));
+    h('p', { class: 'fin-hint' }, narrow ? 'Tap a category to see its transactions.' : 'Click a category to see its transactions.'));
 }
 
 // What investments are made of today: a donut by holding (the biggest seven, the rest as Other), by
@@ -576,7 +577,7 @@ export function allocationCard(holdings, key) {
         h('span', { class: 'fin-break-name' }, g.label, g.sub && h('span', { class: 'fin-sub' }, g.sub)),
         h('span', { class: 'fin-num fin-break-amt' }, money(g.amount, 'EUR')),
         h('span', { class: 'fin-num fin-break-pct fin-muted' }, share(g.amount)))))),
-    h('p', { class: 'fin-hint' }, 'At today’s prices, in EUR. Holdings without a price are left out.'));
+    infoNote('How it’s worked out', 'At today’s prices. Holdings without a price are left out.'));
 }
 
 // The whole Insights panel for some accounts (a Set of ids) or all of them (null).
@@ -661,7 +662,7 @@ export function insightsPanel(accountIds, { spendingOnly = false, balanceOf = nu
         spendingCompareChart(r, p, range, prevRange),
         cashflowRings(r, searchSpend, searchEarn, { spendingOnly }),
       ],
-    h('p', { class: 'fin-hint fin-mt' }, 'Transfers between your accounts, opening balances and transactions after today aren’t counted. Loans and repayments count only what isn’t owed back, refunds lower spending (in their first category that isn’t an income one, like a salary), and a transaction with several categories counts under its first one.'));
+    infoNote('How it’s worked out', 'Transfers between your accounts, opening balances and transactions after today aren’t counted. Loans and repayments count only what isn’t owed back, refunds lower spending (in their first category that isn’t an income one, like a salary), and a transaction with several categories counts under its first one.'));
 }
 
 // An account's balance over a period, in its own currency, at the end of each day, week or month
@@ -678,6 +679,25 @@ export function balanceChart(account, range) {
   }));
 }
 
+// Under an account's balance: how it moved over the last 30 days (in its own currency, from
+// balances_at) and the line it took; null while it loads or with too little history.
+export function balanceTrend(account) {
+  const to = today();
+  const from = new Date(Date.parse(`${to}T00:00:00Z`) - 30 * 864e5).toISOString().slice(0, 10);
+  const { ends } = historyPoints(from, to, { dailyUpTo: 120 });
+  if (ends.length < 2) return null;
+  const runs = ask('balances_at', { p_dates: ends.map((e) => e.date), p_accounts: [account.id], p_native: true });
+  if (!runs) return null;
+  const values = (runMap(runs).get(account.id)?.values ?? []).map(Number);
+  if (values.length < 2 || values.every((v) => v === values[0])) return null;
+  const change = values.at(-1) - values[0];
+  return [
+    h('p', { class: `fin-stat-note fin-stat-day ${tone(change)}` },
+      change !== 0 && h('span', { 'aria-hidden': 'true' }, change > 0 ? '▲ ' : '▼ '), change === 0 ? 'same as 30 days ago' : `${signed(change, account.currency)} in 30 days`),
+    h('div', { class: `fin-stat-spark ${change >= 0 ? 'is-up' : 'is-down'}` }, sparkline(values, { height: 40, anim: `bal-${account.id}` })),
+  ];
+}
+
 // The period of the same length just before `range`.
 export const previousRange = previousPeriod;
 export const prevLabel = ({ from, to }) => `${fullDate(from)} – ${fullDate(to)}`;
@@ -688,26 +708,20 @@ export function versus(now, before, prevRange) {
   return pct === 0 ? `same as ${prevLabel(prevRange)}` : `${pct > 0 ? '+' : ''}${pct}% vs ${prevLabel(prevRange)}`;
 }
 
-// Insights across all accounts, in two tabs sharing the period: income and spending, and net worth.
+// Insights across all accounts: income and spending, net worth, investments, and assets.
 export function renderInsights() {
-  const tab = ['networth', 'investments', 'goals', 'budgets'].includes(view.tab) ? view.tab : 'spending';
+  const tab = INSIGHT_TABS.includes(view.tab) ? view.tab : 'spending';
   const worth = tab === 'networth';
   const pick = (t) => { setView({ name: 'insights', ...(t !== 'spending' && { tab: t }) }); render(`ins-tab-${t}`); };
   return h('div', {},
     h('div', { class: 'fin-account-head' },
-      h('div', {}, h('h2', { class: 'fin-title', id: 'insights-h', tabindex: '-1' }, 'Insights'),
-        h('p', { class: 'fin-meta' }, worth
-          ? 'Everything you own minus what you owe, across all accounts, in EUR.'
-          : tab === 'goals' ? 'What you’re saving for, from the accounts you put toward each, in EUR.'
-            : tab === 'investments' ? 'Your open investment accounts together: value, gain, return and what they hold, in EUR.'
-            : tab === 'budgets' ? 'Give every euro in your everyday accounts a job: assign it to envelopes, month by month, in EUR.'
-            : 'Income and spending across all your accounts, archived ones included.'))),
+      h('div', {}, h('h2', { class: 'fin-title', id: 'insights-h', tabindex: '-1' }, 'Insights'))),
     h('div', { class: 'fin-tabs', role: 'group', 'aria-label': 'Insights view' },
-      [['spending', 'Income and spending', 'in-out'], ['budgets', 'Budgets', 'envelope'], ['networth', 'Net worth', 'layers'],
-        ['investments', 'Investments', 'type-investment'], ['goals', 'Goals', 'goal']].map(([t, label, ic]) => h('button', {
+      [['spending', 'Income and spending', 'in-out'], ['networth', 'Net worth', 'layers'],
+        ['investments', 'Investments', 'type-investment'], ['assets', 'Assets', 'asset-home']].map(([t, label, ic]) => h('button', {
         type: 'button', class: 'fin-tab', 'aria-pressed': String(tab === t), 'data-key': `ins-tab-${t}`, onclick: () => pick(t),
       }, icon(ic), label))),
-    worth ? renderNetWorth() : tab === 'goals' ? renderGoals() : tab === 'budgets' ? renderBudgets() : tab === 'investments' ? renderInvestments() : insightsPanel(null));
+    worth ? renderNetWorth() : tab === 'assets' ? renderAssets() : tab === 'investments' ? renderInvestments() : insightsPanel(null));
 }
 
 // ── net worth over time ──────────────────────────────────────────────────────
@@ -936,7 +950,7 @@ export function investmentInsights(accounts, { key = accounts[0].id } = {}) {
         ref: pts.map((p) => ({ date: p.date, v: p.investments })), refLabel: 'Invested',
       }))
       : h('p', { class: 'fin-notice' }, `Pick a longer period to see ${several ? 'your investments' : 'the account'} over time.`),
-    h('p', { class: 'fin-hint' },
+    infoNote('How it’s worked out',
       'Value is at market prices today and on days the app has recorded (once a day, when you open it). Before that, ',
       byLots
         ? (own.every((x) => latestClose(x)) ? 'it’s the units held then times that week’s closing price.' : 'it’s the units held then times the latest trade price by then; load the price history for real weekly values.')
@@ -975,7 +989,7 @@ export function investmentInsights(accounts, { key = accounts[0].id } = {}) {
             h('td', { class: 'fin-r fin-num fin-muted hi-share' }, totalValue ? `${Math.round((value / totalValue) * 100)}%` : '',
               totalValue > 0 && h('span', { class: 'fin-stack-label' }, several ? ' of holdings' : ' of the account')));
         })))),
-      h('p', { class: 'fin-hint' }, 'Return is money-weighted (XIRR) over each holding’s buys, sells and dividends, with today’s value as if sold today. It needs the holding’s buys and sells.')),
+      infoNote('How it’s worked out', 'Return is money-weighted (XIRR) over each holding’s buys, sells and dividends, with today’s value as if sold today. It needs the holding’s buys and sells.')),
     !several && allocationCard(own, key));
 }
 
@@ -1016,6 +1030,41 @@ export function sinceYesterday() {
   const day = state.accounts.length ? netWorthSinceYesterday() : undefined;
   if (day == null) return null;
   return { day, text: day === 0 ? 'no change since yesterday' : `${signed(day, 'EUR')} since yesterday` };
+}
+
+// The Overview's net worth card: where it stands, how it changed over the last 3 months or the
+// last year (picked on the card, remembered in this browser), and the line it took, from the same
+// history as the Net worth tab (what counts in totals, no assets).
+let trendSpan = readPref('finance:nw-trend', '3m') === '1y' ? '1y' : '3m';
+export function netWorthTrendCard() {
+  if (!state.accounts.length) return null;
+  const to = today();
+  const from = new Date(Date.parse(`${to}T00:00:00Z`) - (trendSpan === '1y' ? 365 : 91) * 864e5).toISOString().slice(0, 10);
+  const dates = historyPoints(from, to, { dailyUpTo: 120 }).ends.map((e) => e.date);
+  const runs = ask('balances_at', { p_dates: dates, p_rates: ratesArg() });
+  const pick = (t) => { trendSpan = t; writePref('finance:nw-trend', t); render(`nw-trend-${t}`); };
+  const head = h('div', { class: 'fin-card-head' },
+    h('h3', { id: 'nw-trend-h', class: 'fin-label' }, 'Net worth'),
+    h('div', { class: 'fin-seg', role: 'group', 'aria-label': 'Over' },
+      [['3m', '3M', 'the last 3 months'], ['1y', '1Y', 'the last year']].map(([t, label, long]) => h('button', {
+        type: 'button', class: 'fin-seg-btn', 'aria-pressed': String(trendSpan === t), 'aria-label': `Over ${long}`, 'data-key': `nw-trend-${t}`, onclick: () => pick(t),
+      }, label))));
+  if (!runs) return h('section', { class: 'fin-card fin-trend', 'aria-labelledby': 'nw-trend-h' }, head, loader('Working out the history…'));
+  const pts = netWorthHistory({ ...state, accounts: state.accounts.filter(counted), assets: [] }, {
+    from, to, today: to, holdingsValue: holdingsValueEUR, rateOf: (c) => latestRate(c) ?? 1, runs: runMap(runs), estimate: estimateOpts, dailyUpTo: 120,
+  }).points;
+  const now = pts.at(-1).total;
+  const change = now - pts[0].total;
+  const pct = pts[0].total > 0 ? (change / pts[0].total) * 100 : null;
+  return h('section', { class: `fin-card fin-trend ${change >= 0 ? 'is-up' : 'is-down'}`, 'aria-labelledby': 'nw-trend-h' },
+    head,
+    h('div', { class: 'fin-trend-body' },
+      h('p', { class: 'fin-trend-now fin-num', ...countUp(`nw-trend-${trendSpan}`, now, 'EUR') }, money(now, 'EUR')),
+      h('p', { class: `fin-trend-change ${tone(change)}` },
+        h('span', { 'aria-hidden': 'true' }, change > 0 ? '▲ ' : change < 0 ? '▼ ' : ''),
+        signed(change, 'EUR'), pct != null && ` (${pct >= 0 ? '+' : ''}${num(pct)}%)`, ` since ${shortDate(pts[0].date)}`),
+      pts.length > 1 && sparkline(pts.map((p) => p.total), { anim: `nw-${trendSpan}` }),
+      h('p', { class: 'fin-trend-foot' }, pageLink('Net worth ›', { name: 'insights', tab: 'networth' }, 'fin-link fin-link-sm'))));
 }
 
 // The Net worth tab of Insights (without the page's heading).
@@ -1078,19 +1127,17 @@ export function renderNetWorth() {
       allSwitch,
       h('dl', { class: 'fin-stats' },
         h('div', { class: 'fin-stat-key' }, h('dt', {}, everything ? 'Total worth today' : 'Net worth today'), h('dd', {}, money(now.total, 'EUR')),
-          h('p', { class: 'fin-stat-note' }, everything ? 'everything, assets included'
-            : `what counts in totals${now.locked ? ', pensions included' : ''}`)),
+          !everything && now.locked > 0 && h('p', { class: 'fin-stat-note' }, 'pensions included')),
         h('div', {}, h('dt', {}, `Change since ${shortDate(start.date)}`),
           h('dd', { class: tone(change) }, signed(change, 'EUR')),
           start.total > 0 && h('p', { class: 'fin-stat-note' }, `${change >= 0 ? '+' : ''}${num((change / start.total) * 100)}%`)),
         h('div', {}, h('dt', {}, 'Investments'), h('dd', {}, money(now.investments, 'EUR')),
           now.total > 0 && h('p', { class: 'fin-stat-note' }, `${Math.round((now.investments / now.total) * 100)}% of net worth`)),
-        h('div', {}, h('dt', {}, 'Debts'), h('dd', { class: debts ? 'fin-neg' : '' }, money(debts, 'EUR')),
-          h('p', { class: 'fin-stat-note' }, 'credit cards and other negative balances')),
+        h('div', {}, h('dt', {}, 'Debts'), h('dd', { class: debts ? 'fin-neg' : '' }, money(debts, 'EUR'))),
         // Assets (a home, vehicles…: the Assets page): never in net worth, only in a total worth.
         state.assets.some((x) => !x.soldOn) && h('div', {}, h('dt', {}, 'Assets'), h('dd', {}, money(assetsInEur(state.assets.filter((x) => !x.soldOn)), 'EUR')),
           h('p', { class: 'fin-stat-note' }, everything ? 'in total worth · ' : 'not in net worth · ',
-            pageLink('See them', { name: 'assets' }, 'fin-link fin-link-sm'))),
+            pageLink('See them', { name: 'insights', tab: 'assets' }, 'fin-link fin-link-sm'))),
         // Within reach: net worth less pensions and assets, from the same point of the history.
         hasReach && h('div', {}, h('dt', {}, 'Within reach'), h('dd', {}, money(reachOf(now), 'EUR')),
           h('p', { class: 'fin-stat-note' }, [
@@ -1103,7 +1150,7 @@ export function renderNetWorth() {
             timeChart(pts.map((p) => ({ date: p.date, v: p.total })), { id: 'nw', title: everything ? 'Total worth over time' : 'Net worth over time', unit: 'in EUR', format: (v) => money(v, 'EUR'), wide: true })),
         ]
         : h('p', { class: 'fin-notice' }, 'Pick a longer period to see net worth over time.'),
-      h('p', { class: 'fin-hint' },
+      infoNote('How it’s worked out',
         hist.firstSnapshot
           ? `Investments are at market value from ${fullDate(hist.firstSnapshot)}, recorded once a day when you open the app. Before that, holdings with buys and sells are valued as the units held times the latest trade price`
           : 'Investments are at market value today. Earlier, holdings with buys and sells are valued as the units held times the latest trade price',

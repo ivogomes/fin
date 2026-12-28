@@ -2,13 +2,12 @@ import {
   SignedOut, completeSignIn, configured, currentUser, rpc, selectAll, sendSignInLink,
   signInWithGoogle, signOut,
 } from './cloud.js';
-import { renderAssets } from './assets.js';
 import { driveConfigured, evaluateInSheet, forgetToken, renderGoogleButton } from './drive.js';
 import {
   CRYPTO_MIC, FUND_MIC, alphaVantageCovers, cryptoHistory, cryptoQuotes, fetchHistory, fetchQuote, fetchQuoteAV, fetchQuoteGoogle, fetchRate, fetchRateRange,
   fundHistory, fundQuote, today,
 } from './market.js';
-import { ACCOUNT_TYPES, ACCOUNT_TYPE_LABELS, convert, investmentValueFrom, newId, rateFor } from './model.js';
+import { ACCOUNT_TYPES, ACCOUNT_TYPE_LABELS, convert, investmentValueFrom, newId, personBalances, rateFor } from './model.js';
 import {
   accountTotals, forgetLegacyData, hasPendingChanges, legacyData, load, needsSchemaUpdate, onSaved,
   onStatus, persist, refreshSummaries, settle, transactionsComplete,
@@ -20,7 +19,8 @@ import { answers, ask, recordSnapshot, renderInsights, sinceYesterday } from './
 import { renderIous } from './ious.js';
 import { renderOverview } from './overview.js';
 import { openPalette } from './palette.js';
-import { FORECAST_DAYS, daysFromToday, renderSchedules, resetSubscriptionIndex } from './schedules.js';
+import { FORECAST_DAYS, daysFromToday, resetSubscriptionIndex } from './schedules.js';
+import { renderPlan } from './plan.js';
 import { renderSettings, renderSettingsNav } from './settings.js';
 import {
   fetchTransactions, focusTransaction, listViews, renderSearch, renderWhenIdle, selected, setDescCache,
@@ -29,7 +29,8 @@ import {
 import {
   FIN_SHAPE, button, field, fitLayout, h, hideAmounts, icon, input, isPhone, latestRate, main, money,
   pageLoader, readPref, say, setHideAmountsValue, setHueOrder, side, svgEl, tone, wavePath,
-  writePref,
+  writePref, countUp, animateIn,
+
 } from './ui.js';
 
 // Set once the signed-in user's data has loaded (see boot() at the bottom).
@@ -43,7 +44,10 @@ export let state = null;
 // Where Fin is served from (its folder: /tools/finance/ on ivogomes.com, / on its own), so it runs
 // anywhere without changes.
 export const BASE_PATH = new URL('../', import.meta.url).pathname;
-export const PAGES = ['overview', 'search', 'scheduled', 'insights', 'assets', 'ious', 'settings'];
+export const PAGES = ['overview', 'search', 'plan', 'insights', 'ious', 'settings'];
+// Plan's tabs (the first is the default) and Insights' (spending is the default, with no tab in the address).
+export const PLAN_TABS = ['schedules', 'subscriptions', 'budgets', 'goals'];
+export const INSIGHT_TABS = ['networth', 'investments', 'assets'];
 export const sectionOf = (v) => (v.name === 'account' ? 'accounts' : v.name);
 export function urlOf(v) {
   const q = new URLSearchParams();
@@ -53,13 +57,13 @@ export function urlOf(v) {
     // A transaction to show (the other side of a transfer, opened from another page).
     if (v.tx) { q.set('tx', v.tx); q.set('on', v.on ?? ''); }
   } else if (v.name === 'overview') {
-    if (v.tab === 'transactions') q.set('tab', 'transactions');
+    // The Overview's address has nothing after it.
   } else {
     q.set('page', v.name);
     if (v.name === 'settings' && v.section) q.set('section', v.section);
     if (v.name === 'settings' && v.section === 'import' && v.kind) q.set('kind', v.kind);
-    if (v.name === 'insights' && ['networth', 'investments', 'goals', 'budgets'].includes(v.tab)) q.set('tab', v.tab);
-    if (v.name === 'scheduled' && v.tab === 'subscriptions') q.set('tab', 'subscriptions');
+    if (v.name === 'insights' && INSIGHT_TABS.includes(v.tab)) q.set('tab', v.tab);
+    if (v.name === 'plan' && PLAN_TABS.includes(v.tab) && v.tab !== 'schedules') q.set('tab', v.tab);
     if (v.name === 'ious' && v.personId) q.set('person', v.personId);
     if (v.name === 'search') {
       if (v.q) q.set('q', v.q);
@@ -79,14 +83,20 @@ export function viewFromUrl() {
   const page = q.get('page');
   // Net worth was its own page; it's now a tab of Insights (old links still land there).
   if (page === 'networth' || (page === 'insights' && q.get('tab') === 'networth')) return { name: 'insights', tab: 'networth' };
-  if (page === 'insights' && ['investments', 'goals', 'budgets'].includes(q.get('tab'))) return { name: 'insights', tab: q.get('tab') };
+  if (page === 'insights' && INSIGHT_TABS.includes(q.get('tab'))) return { name: 'insights', tab: q.get('tab') };
+  // Scheduled became Plan (with Budgets and Goals, which were Insights tabs); Assets became an
+  // Insights tab; the Overview's All transactions is Search with nothing to search for. Old links land there.
+  if (page === 'scheduled') return { name: 'plan', ...(q.get('tab') === 'subscriptions' && { tab: 'subscriptions' }) };
+  if (page === 'insights' && ['budgets', 'goals'].includes(q.get('tab'))) return { name: 'plan', tab: q.get('tab') };
+  if (page === 'plan') return { name: 'plan', ...(PLAN_TABS.includes(q.get('tab')) && { tab: q.get('tab') }) };
+  if (page === 'assets') return { name: 'insights', tab: 'assets' };
+  if (!page && !q.has('account') && q.get('tab') === 'transactions') return { name: 'search' };
   // The imports were separate settings pages; they're now one, with a kind (old links still work).
   const oldImport = { buxfer: 'buxfer', ft: 'holdings' }[q.get('section')];
   if (page === 'settings' && oldImport) return { name: 'settings', section: 'import', kind: oldImport };
   if (PAGES.includes(page)) {
     return {
       ...(page === 'settings' && q.get('kind') && { kind: q.get('kind') }),
-      ...(page === 'scheduled' && q.get('tab') === 'subscriptions' && { tab: 'subscriptions' }),
       name: page, ...(q.get('section') && { section: q.get('section') }), ...(q.get('person') && { personId: q.get('person') }),
       ...(page === 'search' && q.get('q') && { q: q.get('q') }),
       ...(page === 'search' && ['cats', 'types', 'accounts'].some((k) => q.has(k)) && {
@@ -103,7 +113,7 @@ export function viewFromUrl() {
       ...(q.get('tx') && { tx: q.get('tx'), on: q.get('on') }),
     };
   }
-  return { name: 'overview', ...(q.get('tab') === 'transactions' && { tab: 'transactions' }) };
+  return { name: 'overview' };
 }
 export let view = viewFromUrl();
 export let shownView = view; // what's on screen, to fall back on if leaving the page is cancelled
@@ -381,7 +391,7 @@ export function renderSide() {
       onclick: () => { view = { name: 'insights', tab: 'networth' }; render('networth'); say('Net worth.'); },
     },
       h('span', { class: 'fin-side-title' }, 'Net worth'),
-      h('span', { class: 'fin-num' }, money(nw.total, 'EUR')),
+      h('span', { class: 'fin-num', ...countUp('side-networth', nw.total, 'EUR') }, money(nw.total, 'EUR')),
       dayText && h('span', { class: `fin-side-day${day > 0 ? ' is-up' : day < 0 ? ' is-down' : ''}` },
         day !== 0 && h('span', { 'aria-hidden': 'true' }, day > 0 ? '▲ ' : '▼ '), dayText)),
     nw.unconverted > 0 && h('p', { class: 'fin-side-note' }, `${nw.unconverted} account(s) left out until exchange rates load.`),
@@ -396,8 +406,27 @@ export function renderSide() {
       const archived = state.accounts.filter((a) => a.archived).sort(byName);
       return archived.length > 0 && accountGroup('archived', 'Archived', h('span', { class: 'fin-group-count' }, String(archived.length)), archived);
     })(),
+    iouLink(),
     h('div', { class: 'fin-side-foot' }, button('Add account', () => openAccountDialog(), 'secondary', { 'data-key': 'add-account' })),
   ];
+}
+// IOUs, below the accounts (they're money owed, like an account's): what people owe you all told,
+// less what you owe them. It's another section, so it loads its page, like the header's links.
+function iouLink() {
+  if (!state.people?.length) return null;
+  const net = [...personBalances(state.ious).values()].reduce((sum, x) => sum + x, 0);
+  const href = urlOf({ name: 'ious' });
+  return h('a', {
+    class: 'fin-side-link', href, 'aria-current': view.name === 'ious' ? 'page' : null,
+    onclick: (e) => {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      leave(href, { ask: true });
+    },
+  },
+  h('span', { class: 'fin-group-icon' }, icon('people')),
+  h('span', { class: 'fin-group-label' }, 'IOUs'),
+  net !== 0 && h('span', { class: `fin-num ${tone(net)}` }, money(net, 'EUR')));
 }
 
 // Phones: the Accounts tab is a page of its own, the side panel's list (net worth on top), and
@@ -623,7 +652,7 @@ export function render(focusKey) {
   // Search has no menu item on a computer: the header's search bar stands for it.
   document.getElementById('cmd-open').classList.toggle('is-on', view.name === 'search');
   // The More tab stands for the sections in its menu.
-  moreBtn.classList.toggle('is-on', ['assets', 'scheduled', 'ious'].includes(view.name));
+  moreBtn.classList.toggle('is-on', ['plan', 'ious'].includes(view.name));
   // Settings live in the avatar's menu, so the avatar shows when you're in them.
   meBtn.classList.toggle('is-on', inSettings);
   document.body.dataset.view = view.name; // phones show the side panel's button only in Settings
@@ -642,14 +671,15 @@ export function render(focusKey) {
     backupBanner() ?? '',
     view.name === 'settings' ? renderSettings()
       : view.name === 'overview' ? renderOverview()
-      : view.name === 'scheduled' ? renderSchedules()
+      : view.name === 'plan' ? renderPlan()
         : view.name === 'ious' ? renderIous()
           : view.name === 'search' ? renderSearch()
           : view.name === 'insights' ? renderInsights()
-          : view.name === 'assets' ? renderAssets()
         : view.name === 'account' && isPhone() && !view.id ? accountsPage()
         : current ? h('div', {}, backToAccounts(), renderAccount(current)) : renderWelcome());
   fitLayout(main);
+  // Entrances, once per page (see animateIn): the page fades up, figures count, rings fill.
+  animateIn([main, side], [view.name, view.id, view.tab, view.section].join('|'));
   // The address follows what's shown (an account, a settings page…), so reloading stays there.
   shownView = view;
   const url = urlOf(view);

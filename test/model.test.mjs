@@ -15,7 +15,7 @@ import {
   periodRange, granularity, insights, completeMonths, holdingHistory, accountRuns, historyPoints, incomeCategories, REFUNDS_UNMATCHED, netWorthHistory, isFtExport, ftImport, lotSummary, lotGains, investedHistory,
   descriptionIndex, suggestDescriptions, filterTransactions, ruleSuggestion,
   parseFrequency, addInterval, occurrences, forecast, scheduledTransactions, advanceSchedule,
-  splitsOf, scaleSplits, DIVIDENDS, recurringGroups, suggestSchedules, xirr, lotFlows, returnSummary, findSubscriptions, withMarkedSchedules, subscriptionCharges, subscriptionDomain, cleanWebsite, logoDomain, timesAYear,
+  splitsOf, scaleSplits, DIVIDENDS, recurringGroups, suggestSchedules, xirr, lotFlows, returnSummary, findSubscriptions, withMarkedSchedules, subscriptionCharges, subscriptionDomain, cleanWebsite, logoDomain, guessCategoryIcon, categoryIcon, overviewLayout, interleaveLayout, moveCard, timesAYear,
   lastStatementDate, dueAfter, balanceDip, savingsInterest, loanPlan, annuityPayment, loanInterestSoFar, loanTerm, loanRateAt, loanInterestRow, goalProgress,
   cashflowFlows, previousPeriod, runningSpending, goalProjection, lastMonthEnds, monthlyAverage,
 } from '../js/model.js';
@@ -1636,4 +1636,58 @@ test('withMarkedSchedules: a subscription takes its schedule’s website', () =>
   const all = withMarkedSchedules(found, schedules, '2026-12-28');
   assert.equal(all.find((x) => x.scheduleId === 's1').website, 'holmesplace.com');
   assert.equal(all.find((x) => x.scheduleId === 's2').website, '');
+});
+
+test('guessCategoryIcon: an icon from a category’s name, in English or Portuguese', () => {
+  const cases = {
+    Groceries: 'groceries', Supermercado: 'groceries', Mercearia: 'groceries', 'Alimentação': 'groceries',
+    Restaurantes: 'dining', 'Eating out': 'dining', 'Fast food': 'dining', Café: 'coffee',
+    Combustível: 'fuel', Taxi: 'transport', Taxes: 'taxes', Impostos: 'taxes', IRS: 'taxes',
+    Renda: 'home', Casa: 'home', Luz: 'utilities', Água: 'water', Internet: 'internet', Telemóvel: 'phone',
+    Saúde: 'health', Farmácia: 'pharmacy', Ginásio: 'sport', Roupa: 'clothes', Lazer: 'leisure',
+    Viagens: 'travel', Educação: 'education', Animais: 'pets', Presentes: 'gifts', Seguros: 'insurance',
+    Salário: 'salary', Juros: 'interest', Investimentos: 'investments', Poupança: 'savings',
+    Levantamentos: 'cash', Outros: 'other', Spotify: 'music', Netflix: 'streaming', Estacionamento: 'car',
+  };
+  for (const [name, key] of Object.entries(cases)) assert.equal(guessCategoryIcon(name), key, name);
+  assert.equal(guessCategoryIcon('Zorblax'), null);
+});
+
+test('categoryIcon: picked, else guessed, else the parent’s, else other', () => {
+  const cats = [
+    { id: 'p', name: 'Casa' },
+    { id: 'c1', name: 'Zorblax', parentId: 'p' },
+    { id: 'c2', name: 'Luz', parentId: 'p' },
+    { id: 'c3', name: 'Casa', icon: 'gifts' },
+    { id: 'c4', name: 'Zorblax' },
+    { id: 'c5', name: 'Casa', icon: 'not-an-icon' },
+  ];
+  const of = (id) => categoryIcon(cats.find((c) => c.id === id), cats);
+  assert.equal(of('p'), 'home');
+  assert.equal(of('c1'), 'home');
+  assert.equal(of('c2'), 'utilities');
+  assert.equal(of('c3'), 'gifts');
+  assert.equal(of('c4'), 'other');
+  assert.equal(of('c5'), 'home');
+  assert.equal(categoryIcon(undefined, cats), 'other');
+});
+
+test('overviewLayout, interleaveLayout and moveCard: arranging the Overview’s cards', () => {
+  const defaults = { left: ['a', 'b', 'c'], right: ['x', 'y', 'z'] };
+  assert.deepEqual(overviewLayout(null, defaults), defaults);
+  // Unknown and repeated cards go; new ones join where the default has them.
+  assert.deepEqual(overviewLayout({ left: ['x', 'gone', 'a', 'a'], right: ['b'] }, defaults),
+    { left: ['x', 'a', 'c'], right: ['b', 'y', 'z'] });
+  assert.deepEqual(interleaveLayout({ left: ['a', 'b', 'c'], right: ['x'] }), ['a', 'x', 'b', 'c']);
+  // Up and down within a column; nothing at either end.
+  assert.deepEqual(moveCard(defaults, 'b', 'up'), { left: ['b', 'a', 'c'], right: ['x', 'y', 'z'] });
+  assert.deepEqual(moveCard(defaults, 'c', 'down'), defaults);
+  assert.deepEqual(moveCard(defaults, 'a', 'up'), defaults);
+  // To the other column at the same height, or its end.
+  assert.deepEqual(moveCard(defaults, 'b', 'right'), { left: ['a', 'c'], right: ['x', 'b', 'y', 'z'] });
+  assert.deepEqual(moveCard({ left: ['a', 'b', 'c'], right: [] }, 'c', 'right'), { left: ['a', 'b'], right: ['c'] });
+  assert.deepEqual(moveCard(defaults, 'x', 'right'), defaults);
+  // In one column: through the one list, the columns dealt again.
+  assert.deepEqual(moveCard(defaults, 'x', 'up', { single: true }), { left: ['x', 'b', 'c'], right: ['a', 'y', 'z'] });
+  assert.deepEqual(interleaveLayout(moveCard(defaults, 'y', 'down', { single: true })), ['a', 'x', 'b', 'c', 'y', 'z']);
 });

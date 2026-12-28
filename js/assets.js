@@ -39,22 +39,21 @@ export function renderAssets() {
   const total = assetsInEur(own);
   const cost = own.filter((x) => x.purchasePrice != null).reduce((sum, x) => sum + convert(x.purchasePrice, latestRate(x.currency) ?? 1), 0);
   const valuedCost = assetsInEur(own.filter((x) => x.purchasePrice != null));
-  return h('div', {},
-    h('div', { class: 'fin-account-head' },
-      h('div', {}, h('h2', { class: 'fin-title', id: 'assets-h', tabindex: '-1' }, 'Assets'),
-        h('p', { class: 'fin-meta' }, 'Your home, vehicles and anything else of value, at what they’re worth: valued when you know, estimated in between.')),
+  // Insights → Assets: the tab's content, with its Add button on top, as Goals has.
+  return h('div', { class: 'fin-insights' },
+    h('div', { class: 'fin-actions fin-goals-actions' },
       button('Add asset', () => openAssetDialog(), 'primary', { 'data-key': 'asset-add', 'aria-haspopup': 'dialog' })),
     own.length === 0 && sold.length === 0
       ? h('section', { class: 'fin-card fin-pad' }, h('p', { class: 'fin-empty' }, 'No assets yet. Add a home, a car or anything else of value to follow what it’s worth.'))
       : [
         h('dl', { class: 'fin-stats' },
           h('div', { class: 'fin-stat-key' }, h('dt', {}, 'Worth'), h('dd', {}, money(total, 'EUR')),
-            h('p', { class: 'fin-stat-note' }, `${own.length} asset${own.length === 1 ? '' : 's'}, in EUR`)),
+            h('p', { class: 'fin-stat-note' }, `${own.length} asset${own.length === 1 ? '' : 's'}`)),
           cost > 0 && h('div', {}, h('dt', {}, 'Bought for'), h('dd', {}, money(cost, 'EUR')),
             h('p', { class: `fin-stat-note ${tone(valuedCost - cost)}` }, `${signed(valuedCost - cost, 'EUR')} since (${valuedCost >= cost ? '+' : ''}${num(((valuedCost - cost) / cost) * 100)}%)`))),
         // Assets aren't money, so they stay out of net worth; Show total wealth, on Net worth, adds them.
-        h('p', { class: 'fin-hint' }, 'Assets aren’t calculated into net worth. On the ',
-          pageLink('Insights', { name: 'insights', tab: 'networth' }, 'fin-link'), ' page you can enable "Show total wealth", which adds them for a total worth.'),
+        h('p', { class: 'fin-hint' }, 'Assets aren’t counted in net worth. On ',
+          pageLink('Net worth', { name: 'insights', tab: 'networth' }, 'fin-link'), ', “Show total wealth” adds them.'),
         // Two side by side on a wider screen.
         own.length > 0 && h('div', { class: 'fin-asset-grid' }, own.map(assetCard)),
         sold.length > 0 && h('h3', { class: 'fin-label fin-mt' }, 'Sold'),

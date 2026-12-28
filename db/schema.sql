@@ -188,6 +188,8 @@ create table if not exists settings (
 -- Added later; safe to run on an existing database.
 -- Categories can sit under a parent (two levels, like Buxfer).
 alter table categories add column if not exists parent_id text;
+-- A category's icon, when picked (model.js CATEGORY_ICONS); without one it's guessed from the name.
+alter table categories add column if not exists icon text;
 -- A transaction can have several categories. Existing single categories are copied over once.
 alter table transactions add column if not exists category_ids text[] not null default '{}';
 update transactions set category_ids = array[category_id]
@@ -237,6 +239,8 @@ alter table transactions add column if not exists created_at timestamptz;
 alter table transactions alter column created_at set default clock_timestamp();
 -- Suggested schedules turned down ("Not recurring"), so they aren't offered again.
 alter table settings add column if not exists hidden_suggestions jsonb not null default '[]';
+-- The Overview's cards as arranged ({ "left": [...], "right": [...] }); null is the default layout.
+alter table settings add column if not exists overview_layout jsonb;
 -- A schedule can have several categories, like a transaction. Existing single ones are copied over once.
 alter table schedules add column if not exists category_ids text[] not null default '{}';
 update schedules set category_ids = array[category_id]

@@ -14,7 +14,8 @@ import { ask } from './insights.js';
 import { pageLink } from './overview.js';
 import { ratesArg } from './transactions.js';
 import {
-  button, catLabel, catOptions, dialog, field, h, iconButton, input, loader, money, monthLabel, say, select, signed,
+  button, catIcon, catLabel, catOptions, category, dialog, field, h, hueOf, iconButton, input, loader, money, monthLabel,
+  progressRing, say, select, signed, infoNote,
 } from './ui.js';
 
 // The month shown ('YYYY-MM'), kept while the page is open.
@@ -97,8 +98,8 @@ export function renderBudgets() {
         h('dd', { class: ready < 0 ? 'fin-neg' : '' }, money(ready, 'EUR')),
         h('p', { class: 'fin-stat-note' }, ready > 0 ? 'not in an envelope yet: assign it'
           : ready < 0 ? 'more is assigned than you have: take some out of envelopes' : 'every euro has a job')),
-      h('div', {}, h('dt', {}, 'Assigned'), h('dd', {}, money(sum('assigned'), 'EUR')), h('p', { class: 'fin-stat-note' }, 'this month')),
-      h('div', {}, h('dt', {}, 'Spent'), h('dd', { class: 'fin-neg' }, money(sum('spent'), 'EUR')), h('p', { class: 'fin-stat-note' }, 'from envelopes')),
+      h('div', {}, h('dt', {}, 'Assigned'), h('dd', {}, money(sum('assigned'), 'EUR'))),
+      h('div', {}, h('dt', {}, 'Spent'), h('dd', { class: 'fin-neg' }, money(sum('spent'), 'EUR'))),
       h('div', {}, h('dt', {}, 'Available'), h('dd', { class: sum('left') < 0 ? 'fin-neg' : 'fin-pos' }, signed(sum('left'), 'EUR')),
         daysLeft > 0 && sum('left') > 0 && h('p', { class: 'fin-stat-note' }, `${money(Math.floor(sum('left') / daysLeft), 'EUR')} a day for ${daysLeft} more day${daysLeft === 1 ? '' : 's'}`)),
       outside !== 0 && h('div', {}, h('dt', {}, 'Without an envelope'), h('dd', {}, money(outside, 'EUR')),
@@ -106,15 +107,22 @@ export function renderBudgets() {
     h('section', { class: 'fin-card', 'aria-label': `Envelopes for ${monthLabel(month)}` },
       h('div', { class: 'fin-budget fin-budget-cols fin-budget-th', 'aria-hidden': 'true' },
         h('span', {}, 'Envelope'), h('span', { class: 'fin-r' }, 'Assigned'), h('span', { class: 'fin-r' }, 'Spent'), h('span', { class: 'fin-r' }, 'Available'), h('span', {})),
-      h('ul', { class: 'fin-budgets' }, rows.map(({ b, p }) => budgetRow(b, p, { month, from, to, daysLeft })))),
-    h('p', { class: 'fin-hint fin-mt' }, 'To budget is the money in your checking, cash and credit card accounts less what the envelopes hold. Income adds to it, and so does what’s left in an envelope without carry over at the end of a month; money moved to a savings or investment account or spent without an envelope comes out of it. Spending counts as on the Income and spending tab: refunds lower it and transfers between your accounts don’t count. An envelope on a category also takes its subcategories that have none of their own.'));
+      h('ul', { class: 'fin-budgets' }, rows.map(({ b, p }) => budgetRow(b, p, { month, from, to, daysLeft, dayShare })))),
+    infoNote('How it’s worked out', 'To budget is the money in your checking, cash and credit card accounts less what the envelopes hold. Income adds to it, and so does what’s left in an envelope without carry over at the end of a month; money moved to a savings or investment account or spent without an envelope comes out of it. Spending counts as on the Income and spending tab: refunds lower it and transfers between your accounts don’t count. An envelope on a category also takes its subcategories that have none of their own.'));
 }
 
-function budgetRow(b, p, { month, from, to, daysLeft }) {
+function budgetRow(b, p, { month, from, to, daysLeft, dayShare }) {
   const name = catLabel(b.categoryId) || 'Deleted category';
   const pct = Math.round(p.share * 100);
-  const bar = h('span', { class: 'fin-usage-bar', 'data-level': p.over ? 'high' : p.ahead ? 'mid' : 'ok' });
-  bar.style.setProperty('--used', `${pct}%`);
+  const known = Boolean(category(b.categoryId));
+  // The ring: what's spent of what's available, in the category's colour (amber ahead of the
+  // month's pace, red over), its icon in the middle, and a dot for how far through the month it is.
+  const ring = progressRing(p.share, {
+    label: `${name}: spent`, hue: known ? hueOf(b.categoryId) : null, level: p.over ? 'high' : p.ahead ? 'mid' : 'ok',
+    marker: dayShare > 0 && dayShare < 1 ? dayShare : null, anim: `budget-${b.id}-${month}`,
+    center: catIcon(known ? b.categoryId : null, { cls: 'fin-ring-icon', iconName: known ? null : 'cat-other' }),
+    title: `${p.over ? 'Over' : `${pct}% spent`}${dayShare > 0 && dayShare < 1 ? `, ${Math.round(dayShare * 100)}% of the month gone` : ''}`,
+  });
   // This month's assignment, typed in place; the default amount clears the month's own.
   const assign = input({
     type: 'number', step: '0.01', min: '0', inputmode: 'decimal', class: 'fin-input fin-budget-assign',
@@ -137,7 +145,7 @@ function budgetRow(b, p, { month, from, to, daysLeft }) {
   ].filter(Boolean);
   return h('li', { class: 'fin-budget' },
     h('div', { class: 'fin-budget-cols' },
-      pageLink(name, { name: 'search', cats: [b.categoryId], from, to }, 'fin-budget-name fin-break-link'),
+      h('span', { class: 'fin-budget-env' }, ring, pageLink(name, { name: 'search', cats: [b.categoryId], from, to }, 'fin-budget-name fin-break-link')),
       h('span', { class: 'fin-r' }, assign),
       h('span', { class: 'fin-r fin-num' }, h('span', { class: 'fin-stack-label' }, 'Spent '), money(p.spent, 'EUR')),
       h('span', { class: `fin-r fin-num ${p.over ? 'fin-neg' : ''}` }, h('span', { class: 'fin-stack-label' }, 'Available '), h('strong', {}, money(p.left, 'EUR'))),
@@ -146,10 +154,6 @@ function budgetRow(b, p, { month, from, to, daysLeft }) {
         iconButton('trash', `Delete the ${name} envelope`, () => {
           undoable(`Envelope for ${name} deleted.`, ['budgets'], () => { state.budgets = state.budgets.filter((x) => x.id !== b.id); });
         }, { danger: true }))),
-    h('span', {
-      class: 'fin-usage', role: 'progressbar', 'aria-label': `${name}: spent`,
-      'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(pct),
-    }, bar),
     notes.length > 0 && h('p', { class: `fin-stat-note ${p.over ? 'fin-neg' : ''}` }, notes.join(' · ')));
 }
 

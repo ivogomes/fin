@@ -231,7 +231,7 @@ export function backupCard(last, every) {
     ? `Last backup: ${new Date(last).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })} (${daysSince(last) === 0 ? 'today' : `${daysSince(last)} days ago`}).`
     : 'No backup made yet.');
   const download = (primary) => button('Download backup', downloadBackup, primary ? 'primary' : 'secondary', { 'data-key': 'backup-now' });
-  const about = h('p', { class: 'fin-hint' }, 'Your data is in your Supabase project, whose free plan keeps no backups. A backup is one .zip file: backup.json restores everything exactly, and the same data comes as readable CSV files. API keys aren’t included.');
+  const about = h('p', { class: 'fin-hint' }, 'One .zip with everything: backup.json to restore it exactly, and the same data as CSV files. Supabase’s free plan keeps no backups of its own. API keys aren’t included.');
   const card = (...body) => h('section', { class: 'fin-card fin-pad', 'aria-labelledby': 'settings-h' }, lastLine, ...body,
     h('div', { class: 'fin-grid fin-mt' }, field('Remind me when there’s no backup', every, driveOn()
       ? 'Fin backs up to Google Drive every day, the first time it opens. The reminder is a banner in case that stops working.'
@@ -239,7 +239,7 @@ export function backupCard(last, every) {
 
   if (!driveConfigured()) {
     return card(about,
-      h('p', { class: 'fin-hint' }, 'Fin can also back itself up to your Google Drive every day. It needs a Google OAuth client ID in tools/finance/js/config.js; the steps are in tools/finance/README.md (Backups).'),
+      h('p', { class: 'fin-hint' }, 'Fin can also back up to Google Drive every day: set it up as the README explains (Backups).'),
       h('div', { class: 'fin-actions fin-mt' }, download(true)));
   }
   if (!driveOn()) {
@@ -247,8 +247,8 @@ export function backupCard(last, every) {
     const email = googleUser() && currentUser()?.email;
     return card(
       h('p', { class: 'fin-hint' }, email
-        ? `Back up to a “Fin backups” folder in the Google Drive of ${email}, the account you signed in with, by itself every day, keeping the latest ${DRIVE_KEEP}. Fin can only see the files it creates there, nothing else in your Drive. Google asks once for the permission; after that, any browser where you sign in with Google uses it without asking.`
-        : `Back up to a “Fin backups” folder in your Google Drive, by itself every day, keeping the latest ${DRIVE_KEEP}. Fin can only see the files it creates there, nothing else in your Drive. Connect once in each browser you use, or sign in with Google to connect it everywhere.`),
+        ? `Back up to “Fin backups” in the Google Drive of ${email} every day, keeping the latest ${DRIVE_KEEP}. Fin only sees the files it creates there.`
+        : `Back up to “Fin backups” in your Google Drive every day, keeping the latest ${DRIVE_KEEP}. Fin only sees the files it creates there. Connect once per browser, or sign in with Google to connect everywhere.`),
       about,
       h('div', { class: 'fin-actions fin-mt' },
         button(email ? 'Use Google Drive and back up now' : 'Connect Google Drive and back up now', async () => {
@@ -293,7 +293,7 @@ export function exportSection() {
   const labels = { transactions: 'Transactions', accounts: 'Accounts', holdings: 'Holdings', lots: 'Buys and sells', ious: 'IOUs', schedules: 'Scheduled', categories: 'Categories', rules: 'Category rules' };
   return h('section', { class: 'fin-card fin-pad', 'aria-labelledby': 'export-h' },
     h('h3', { id: 'export-h', class: 'fin-label' }, 'Export (CSV)'),
-    h('p', { class: 'fin-hint' }, 'Opens in Excel, Numbers or Google Sheets. The transactions file can be imported back here. For everything at once, use Backup and restore.'),
+    h('p', { class: 'fin-hint' }, 'Opens in Excel, Numbers or Google Sheets. The transactions file can be imported back.'),
     h('div', { class: 'fin-actions' },
       Object.entries(labels).map(([key, label]) => button(label, () => download(`${key}-${stamp}.csv`, csv()[key])))));
 }

@@ -13,14 +13,15 @@ import {
   selectAccount, setView, state, totalsOf, undoable, usageBar, view,
 } from './app.js';
 import { holdingsGain, holdingsSection, timeChart } from './holdings.js';
-import { accountSinceYesterday, ask, insightsPanel, investmentInsights, runMap, transactionsLoaded } from './insights.js';
+import { accountSinceYesterday, ask, balanceTrend, insightsPanel, investmentInsights, runMap, transactionsLoaded } from './insights.js';
 import { FORECAST_DAYS, daysFromToday, openScheduleDialog } from './schedules.js';
 import { loanInsights, nextPaymentCard, openAdvanceDialog, openChangeDialog } from './loans.js';
 import { accountName, fetchTransactions, transactionsSection } from './transactions.js';
 import { accountImport } from './imports.js';
 import {
   button, dialog, field, flag, h, icon, input, siteLogo, latestRate, money, monthLabel, num, readPref, say, select,
-  fullDate, shortDate, signed, tone, writePref,
+  fullDate, shortDate, signed, tone, writePref, countUp,
+
 } from './ui.js';
 
 // ── account dialog ───────────────────────────────────────────────────────────
@@ -479,6 +480,9 @@ export function investmentGain(account, value = accountValue(account)) {
 const typeMark = (account) => (account.type === 'credit' ? cardMark(account, 'fin-card-mark--title')
   : h('span', { class: `fin-group-icon fin-group-icon--title fin-group--${account.type}`, 'aria-hidden': 'true' }, icon(`type-${account.type}`)));
 
+// A note under a figure, or nothing when there's nothing to add.
+const statNote = (text) => text && h('p', { class: 'fin-stat-note' }, text);
+
 export function renderAccount(account) {
   const value = accountValue(account);
   const inv = account.type === 'investment'
@@ -549,13 +553,15 @@ export function renderAccount(account) {
         // With holdings: the gain or loss since yesterday, as net worth's on the Overview.
         const since = inv?.hasHoldings ? accountSinceYesterday(account) : null;
         return h('div', { class: `fin-stat-key${neg ? ' is-neg' : low ? ' is-low' : ''}` },
-          h('dt', {}, inv?.hasHoldings ? 'Value' : 'Balance'), h('dd', { class: `fin-num${neg ? ' fin-neg' : ''}` }, signed(value, account.currency)),
+          h('dt', {}, inv?.hasHoldings ? 'Value' : 'Balance'), h('dd', { class: `fin-num${neg ? ' fin-neg' : ''}`, ...countUp(`acct-${account.id}`, value, account.currency, { sign: true }) }, signed(value, account.currency)),
           since && h('p', { class: `fin-stat-note fin-stat-day ${tone(since.day)}` },
             since.day !== 0 && h('span', { 'aria-hidden': 'true' }, since.day > 0 ? '▲ ' : '▼ '), since.text),
-          h('p', { class: 'fin-stat-note' }, inv?.hasHoldings ? 'holdings at today’s prices'
-            : account.type === 'loan' ? (value < 0 ? 'still owed' : value === 0 ? 'paid off' : 'paid more than owed')
+          // Without holdings: how the balance moved over the last 30 days, and its line.
+          !inv?.hasHoldings && balanceTrend(account),
+          // Only what the figure alone doesn't say: what's owed, warnings.
+          !inv?.hasHoldings && statNote(account.type === 'loan' ? (value < 0 ? 'still owed' : value === 0 ? 'paid off' : 'paid more than owed')
             : account.type === 'credit' ? (neg ? `owed on the card, over its ${money(account.creditLimit, account.currency)} limit` : low ? `owed on the card, ${use.used}% of its limit` : value < 0 ? 'owed on the card' : 'in your favour')
-              : low ? `up to today, below your ${money(account.lowBalance, account.currency)} warning` : neg ? 'up to today, overdrawn' : 'up to today'));
+              : low ? `below your ${money(account.lowBalance, account.currency)} warning` : neg ? 'overdrawn' : null));
       })(),
       // A credit card with a limit: what's left to spend (the limit, less what's owed) and how much is used.
       limitUse(account, value) && (() => {
@@ -600,8 +606,7 @@ export function renderAccount(account) {
         if (!coming.length) return null;
         const next = coming.reduce((sum, it) => sum + it.amount, value);
         return h('div', {}, h('dt', {}, `Forecast, ${FORECAST_DAYS} days`),
-          h('dd', { class: `fin-num ${tone(next)}` }, signed(next, account.currency)),
-          h('p', { class: 'fin-stat-note' }, 'with what’s scheduled or dated ahead'));
+          h('dd', { class: `fin-num ${tone(next)}` }, signed(next, account.currency)));
       })()),
     accountTabs(account),
     accountTab(account) === 'ahead' ? balanceAhead(account)
