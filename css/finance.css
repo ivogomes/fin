@@ -159,6 +159,7 @@ body {
   box-shadow: var(--f-shadow-lg);
 }
 .fin-me-menu[hidden] { display: none; }
+.fin-pop-menu { font-style: normal; color: var(--f-text); }
 .fin-me-who { display: flex; align-items: center; gap: 10px; padding: 8px 8px 10px; }
 .fin-me-menu .fin-me-who { margin-bottom: 4px; border-bottom: 1px solid var(--f-border); }
 .fin-me-who--page { padding: 0 0 12px; }
@@ -589,10 +590,12 @@ nav .fin-account { padding-left: 12px; }
 .fin-icon-btn--danger:hover { background: var(--f-danger-soft); color: var(--f-neg); }
 .fin-icon { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
+/* A row's buttons (icons and its ⋯) show when the row is hovered or has focus; an open menu keeps its ⋯ up. */
 @media (hover: hover) {
-  .fin-table tbody tr .fin-row-actions .fin-icon-btn { opacity: 0; }
-  .fin-table tbody tr:hover .fin-row-actions .fin-icon-btn,
-  .fin-table tbody tr:focus-within .fin-row-actions .fin-icon-btn { opacity: 1; }
+  .fin-table tbody tr .fin-row-actions :is(.fin-icon-btn, .fin-menu-btn) { opacity: 0; }
+  .fin-table tbody tr:hover .fin-row-actions :is(.fin-icon-btn, .fin-menu-btn),
+  .fin-table tbody tr:focus-within .fin-row-actions :is(.fin-icon-btn, .fin-menu-btn),
+  .fin-table tbody tr .fin-row-actions .fin-menu-btn[aria-expanded="true"] { opacity: 1; }
 }
 
 .fin-link {
@@ -884,7 +887,6 @@ textarea.fin-input { resize: vertical; }
 /* The row that shows (or hides) what's added for after the forecast window. */
 .fin-upcoming-toggle.fin-upcoming-more { padding: 8px 16px; color: var(--f-accent-strong); font-weight: 500; letter-spacing: 0; text-transform: none; }
 .fin-upcoming-toggle.fin-upcoming-more:hover { text-decoration: underline; }
-.fin-upcoming-actions .fin-btn-sm { padding: 3px 10px; }
 .fin-due > td { background: color-mix(in srgb, var(--f-accent) 6%, var(--f-surface-2)); }
 
 /* ── Chips and tags ───────────────────────────────────── */
@@ -1786,7 +1788,7 @@ a.fin-break-link:focus-visible { outline: none; box-shadow: var(--f-ring); borde
 .fin-coming-what .fin-sub { font-weight: 400; }
 /* "Due today" goes on its own line under the account and rhythm: flush left, no gap before it. */
 .fin-coming-what .fin-chip-due { display: inline-block; margin: 4px 0 0; }
-.fin-coming-actions { justify-content: flex-end; }
+.fin-coming-actions { display: flex; align-items: center; gap: 2px; justify-content: flex-end; }
 .fin-coming-actions:empty { display: none; }
 /* Spending this month: one bar split by category, then the biggest with icon, amount and change. */
 .fin-spend-bar { display: flex; gap: 2px; height: 12px; margin: 12px 0 6px; border-radius: 999px; overflow: hidden; }
@@ -1988,7 +1990,7 @@ a.fin-break-link:focus-visible { outline: none; box-shadow: var(--f-ring); borde
   .fin-tx-table .c-act { grid-area: act; }
   .fin-tx-table tr.fin-month, .fin-tx-table tr.fin-edit-row { display: block; }
   .fin-tx-table tr.fin-month th, .fin-tx-table tr.fin-edit-row td { display: block; }
-  .fin-tx-table .fin-tick, .fin-table .fin-row-actions .fin-icon-btn, .fin-table .fin-cats-compact .fin-cat-x, .fin-table .fin-cat-add { opacity: 1 !important; }
+  .fin-tx-table .fin-tick, .fin-table .fin-row-actions :is(.fin-icon-btn, .fin-menu-btn), .fin-table .fin-cats-compact .fin-cat-x, .fin-table .fin-cat-add { opacity: 1 !important; }
   .fin-cats-compact { min-width: 0; }
 
   /* Quick entry: each row stacks its fields. */
@@ -2127,7 +2129,7 @@ a.fin-break-link:focus-visible { outline: none; box-shadow: var(--f-ring); borde
   .fin-card-head { padding: 14px 14px; }
   .fin-pad { padding: 14px; }
   .fin-coming-row { grid-template-columns: 4.5rem minmax(0, 1fr) auto; padding: 10px 14px; }
-  .fin-coming-actions { grid-column: 2 / -1; justify-content: flex-start; }
+  .fin-coming-actions { grid-column: 3; justify-self: end; }
   .fin-split-row { grid-template-columns: minmax(0, 1fr) 7rem 32px; }
   .fin-tip { max-width: 14rem; }
 }
@@ -2572,3 +2574,16 @@ img.fin-subcal-mark { width: 26px; height: 26px; border-radius: 7px; object-fit:
 
 /* A subscription charge's row: its logo where the category's tile would be, the same size. */
 .fin-tx-logo { display: block; width: 32px; height: 32px; padding: 4px; border-radius: 10px; background: #fff; box-shadow: inset 0 0 0 1px var(--f-border); object-fit: contain; }
+/* An upcoming row's ⋯ menu button: small, like the row's other controls. */
+/* An upcoming row's actions: Enter, then a ⋯ that looks like the other rows' icon buttons (no box),
+   so the row is no wider than the edit and delete icons of the rows below. When the column is
+   narrow the ⋯ wraps under Enter instead of widening the table. */
+.fin-upcoming-actions { align-items: center; }
+.fin-upcoming-actions .fin-menu-btn, .fin-coming-actions .fin-menu-btn {
+  width: 30px; height: 30px; min-height: 0; padding: 0; border: 0; background: transparent; box-shadow: none; color: var(--f-muted);
+}
+.fin-upcoming-actions .fin-menu-btn:hover, .fin-upcoming-actions .fin-menu-btn[aria-expanded="true"],
+.fin-coming-actions .fin-menu-btn:hover, .fin-coming-actions .fin-menu-btn[aria-expanded="true"] { background: var(--f-hover); color: var(--f-text); }
+/* Enter on upcoming rows: an icon button like edit and delete, in the accent colour as the row's main action. */
+.fin-enter-btn { color: var(--f-accent-strong); }
+.fin-enter-btn:hover { background: var(--f-accent-soft); color: var(--f-accent-strong); }

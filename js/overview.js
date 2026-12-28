@@ -11,13 +11,13 @@ import { backupToDrive, driveBackupDue, driveFailed, driveOn } from './backups.j
 import { insightsFor, netWorthTrendCard, sinceYesterday, transactionsLoaded } from './insights.js';
 import { investmentsTodayCard } from './holdings.js';
 import {
-  cardIcon, daysFromToday, deleteScheduled, dueLabel, enterScheduled, scheduleAccounts, scheduleCardIcon, scheduleSuggestions,
+  cardIcon, daysFromToday, deleteScheduled, dueLabel, enterScheduled, openScheduleDialog, scheduleAccounts, scheduleCardIcon, scheduleSuggestions,
   skipScheduled, subEur, subscriptionCalendar, subscriptionChip, subscriptionsFound,
 } from './schedules.js';
 import { accountName, allAccountsSection, selected, transferPartner } from './transactions.js';
 import {
-  button, category, catIcon, catLabel, countUp, h, hueOf, icon, iconButton, money, readPref, say, shortDate, signed,
-  skeleton, tone, writePref,
+  button, category, catIcon, catLabel, countUp, h, hueOf, icon, iconButton, menuButton, money, readPref, say,
+  shortDate, signed, skeleton, tone, writePref,
 } from './ui.js';
 
 // ── overview ─────────────────────────────────────────────────────────────────
@@ -179,13 +179,15 @@ export function comingUpCard() {
               h('span', { class: 'fin-sub' }, where, ' · ', it.pay ? `statement of ${shortDate(it.pay.st.close)}` : t ? 'added ahead' : frequencyLabel(it.s).toLowerCase()),
               due && h('span', { class: 'fin-chip fin-chip-inline fin-chip-due' }, due)),
             amountOf(it),
-            h('span', { class: 'fin-actions fin-coming-actions' },
-              it.pay && button(it.pay.from ? 'Pay…' : 'Set up', () => payCard(it.pay), 'secondary fin-btn-sm',
-                { 'aria-label': it.pay.from ? `Pay ${it.pay.card.name}, ${money(it.pay.amount, it.pay.card.currency)} left to pay` : `Set the account ${it.pay.card.name} is paid from`, 'aria-haspopup': 'dialog' }),
-              it.s && it.first && it.date <= now && button('Enter', () => enterScheduled(it.s, `ov-enter-${it.s.id}`), 'secondary fin-btn-sm',
-                { 'aria-label': `Enter ${name} for ${shortDate(it.date)}`, 'data-key': `ov-enter-${it.s.id}` }),
-              it.s && it.first && it.date <= now && button('Skip', () => skipScheduled(it.s, `ov-skip-${it.s.id}`), 'secondary fin-btn-sm',
-                { 'aria-label': `Skip ${name} on ${shortDate(it.date)}`, 'data-key': `ov-skip-${it.s.id}` })));
+            // Enter stays a button when it's due; the rest is in a ⋯ menu, as on an account's upcoming rows.
+            h('span', { class: 'fin-coming-actions' },
+              it.s && it.first && it.date <= now && iconButton('check', `Enter ${name} for ${shortDate(it.date)}`, () => enterScheduled(it.s, `ov-enter-${it.s.id}`),
+                { 'data-key': `ov-enter-${it.s.id}`, class: 'fin-icon-btn fin-enter-btn' }),
+              menuButton(`More actions for ${name} on ${shortDate(it.date)}`, [
+              it.pay && { label: it.pay.from ? `Pay… (${money(it.pay.amount, it.pay.card.currency)} left)` : 'Set the account it’s paid from…', icon: 'coin', onclick: () => payCard(it.pay) },
+              it.s && it.first && it.date <= now && { label: 'Skip', icon: 'chevron-right', onclick: () => skipScheduled(it.s, `ov-more-${it.s.id}`) },
+              it.s && { label: 'Edit the schedule…', icon: 'repeat', onclick: () => openScheduleDialog(it.s) },
+            ], { key: it.s ? `ov-more-${it.s.id}` : it.pay ? `ov-more-pay-${it.pay.card.id}` : undefined })));
         })));
 }
 

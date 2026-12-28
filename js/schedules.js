@@ -20,7 +20,7 @@ import {
 } from './transactions.js';
 import {
   button, byCatLabel, catIcon, catLabel, dialog, emptyState, field, h, hueOf, icon, iconButton, infoNote, input,
-  latestRate, money, readPref, say, select, shortDate, signed, siteLogo, skeleton, tone, writePref,
+  latestRate, menuButton, money, readPref, say, select, shortDate, signed, siteLogo, skeleton, tone, writePref,
 } from './ui.js';
 
 // ── scheduled transactions ───────────────────────────────────────────────────
@@ -251,16 +251,16 @@ export function upcomingRows(account, { cols, inEur, balance = null, showAccount
       balanceCell(b, acc.currency),
       // Only the next date of a schedule can be entered or skipped; later ones follow from it.
       // The schedule itself can be changed from any of its dates (every one after follows).
-      h('td', { class: 'fin-r c-act' }, h('div', { class: 'fin-actions fin-row-actions fin-upcoming-actions' },
-        act && button('Enter', () => enterScheduled(s, `up-enter-${s.id}`), 'secondary fin-btn-sm',
-          { 'aria-label': `Enter ${s.description} for ${shortDate(date)}`, 'data-key': `up-enter-${s.id}` }),
-        act && button('Skip', () => skipScheduled(s, `up-skip-${s.id}`), 'secondary fin-btn-sm',
-          { 'aria-label': `Skip ${s.description} on ${shortDate(date)}`, 'data-key': `up-skip-${s.id}` }),
-        // Just this date different (this month's rent, say): entered now, open to change.
-        act && button('Change this one', () => enterScheduled(s, `up-enter-${s.id}`, { edit: acc.id }), 'secondary fin-btn-sm',
-          { 'aria-label': `Change just ${s.description} of ${shortDate(date)}`, 'data-key': `up-change-${s.id}` }),
-        iconButton('edit', `Edit the schedule of ${s.description} (all its dates)`, () => openScheduleDialog(s),
-          { 'data-key': `up-sched-${s.id}`, 'aria-haspopup': 'dialog' }))));
+      // Enter stays a button (the everyday action, next date only); the rest is in a ⋯ menu.
+      h('td', { class: 'fin-r c-act' }, h('div', { class: 'fin-row-actions fin-upcoming-actions' },
+        act && iconButton('check', `Enter ${s.description} for ${shortDate(date)}`, () => enterScheduled(s, `up-enter-${s.id}`),
+          { 'data-key': `up-enter-${s.id}`, class: 'fin-icon-btn fin-enter-btn' }),
+        menuButton(`More actions for ${s.description} on ${shortDate(date)}`, [
+          act && { label: 'Skip', icon: 'chevron-right', onclick: () => skipScheduled(s, `up-more-${s.id}-${date}`) },
+          // Just this date different (this month's rent, say): entered now, open to change.
+          act && { label: 'Change this one…', icon: 'edit', onclick: () => enterScheduled(s, `up-more-${s.id}-${date}`, { edit: acc.id }) },
+          { label: 'Edit the schedule…', icon: 'repeat', onclick: () => openScheduleDialog(s) },
+        ], { key: `up-more-${s.id}-${date}` }))));
   };
   // A card's statement payment, with Pay (a transfer from the account it's paid from, today).
   const payRow = ({ acc, pay, date, amount, balance: b }) => {
@@ -276,9 +276,10 @@ export function upcomingRows(account, { cols, inEur, balance = null, showAccount
       amountCell(amount, acc.currency, { kind: 'transfer' }),
       inEur && h('td', { class: 'c-eur' }),
       balanceCell(b, acc.currency),
-      h('td', { class: 'fin-r c-act' }, h('div', { class: 'fin-actions fin-row-actions fin-upcoming-actions' },
-        acts(toCard) && button(pay.from ? 'Pay…' : 'Set up', () => payCard(pay), 'secondary fin-btn-sm',
-          { 'aria-label': pay.from ? `Pay ${pay.card.name}, ${money(pay.amount, pay.card.currency)} left to pay` : `Set the account ${pay.card.name} is paid from`, 'aria-haspopup': 'dialog' }))));
+      h('td', { class: 'fin-r c-act' }, h('div', { class: 'fin-row-actions fin-upcoming-actions' },
+        acts(toCard) && menuButton(`Actions for the ${pay.card.name} payment`, [
+          { label: pay.from ? `Pay… (${money(pay.amount, pay.card.currency)} left)` : 'Set the account it’s paid from…', icon: 'coin', onclick: () => payCard(pay) },
+        ], { key: `up-more-pay-${pay.card.id}` }))));
   };
   // A transaction added ahead of time: already saved, so it's edited or deleted like any other.
   const plannedRow = ({ acc, t, balance: b }) => {
@@ -293,9 +294,11 @@ export function upcomingRows(account, { cols, inEur, balance = null, showAccount
       amountCell(t.amount, acc.currency, t),
       inEur && h('td', { class: 'c-eur' }),
       balanceCell(b, acc.currency),
-      h('td', { class: 'fin-r c-act' }, h('div', { class: 'fin-row-actions' },
-        iconButton('edit', `Edit ${label}`, () => { setEditingTxId(t.id); render('tx-desc-edit'); }, { 'data-key': `tx-edit-${t.id}` }),
-        iconButton('trash', `Delete ${label}`, () => deleteTransactions(new Set([t.id])), { danger: true }))));
+      h('td', { class: 'fin-r c-act' }, h('div', { class: 'fin-row-actions fin-upcoming-actions' },
+        menuButton(`Actions for ${label}`, [
+          { label: 'Edit', icon: 'edit', onclick: () => { setEditingTxId(t.id); render('tx-desc-edit'); } },
+          { label: 'Delete', icon: 'trash', danger: true, onclick: () => deleteTransactions(new Set([t.id])) },
+        ], { key: `tx-edit-${t.id}` }))));
   };
   // The heading folds the rows away (remembered in this browser, for every account); folded, it
   // still says how many there are and what they add up to (across accounts, in EUR).

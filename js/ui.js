@@ -169,6 +169,7 @@ export function typeSwitch(kinds, value, { label = 'Transaction type', compact =
 export const ICONS = {
   edit: ['M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3Z', 'M13.5 6.5l3 3'],
   trash: ['M4 7h16', 'M9.5 7V4.5h5V7', 'M6.5 7l1 12.5h9l1-12.5', 'M10 11v5M14 11v5'],
+  check: ['M5 12.5l4.5 4.5L19 7.5'],
   plus: ['M12 5v14M5 12h14'],
   // A menu of more actions: three dots.
   dots: ['M5.5 12h.01', 'M12 12h.01', 'M18.5 12h.01'],
@@ -323,16 +324,31 @@ export function icon(name) {
 // danger, key }; falsy ones are left out). ↑/↓ move through it, Esc or a click outside closes it.
 export function menuButton(label, items, { key = null } = {}) {
   const list = items.filter(Boolean);
+  if (!list.length) return null;
   const btn = h('button', {
     type: 'button', class: 'fin-btn secondary fin-menu-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': label, title: label, 'data-key': key,
   }, icon('dots'));
   const menu = h('div', { class: 'fin-me-menu fin-pop-menu', role: 'menu', hidden: true });
   const wrap = h('span', { class: 'fin-menu-wrap' }, btn, menu);
   const outside = (e) => { if (!wrap.contains(e.target)) open(false); };
+  const onScroll = () => open(false);
+  // Placed on the screen under the button (fixed), so a table that scrolls sideways doesn't clip it;
+  // scrolling closes it rather than leave it behind.
   const open = (on) => {
     menu.hidden = !on;
     btn.setAttribute('aria-expanded', String(on));
-    if (on) document.addEventListener('mousedown', outside); else document.removeEventListener('mousedown', outside);
+    if (on) {
+      const r = btn.getBoundingClientRect();
+      Object.assign(menu.style, { position: 'fixed', top: `${r.bottom + 6}px`, right: `${Math.max(8, innerWidth - r.right)}px`, left: 'auto' });
+      // Too close to the bottom: open upwards.
+      const hgt = menu.offsetHeight;
+      if (r.bottom + 6 + hgt > innerHeight - 8) menu.style.top = `${Math.max(8, r.top - 6 - hgt)}px`;
+      document.addEventListener('mousedown', outside);
+      addEventListener('scroll', onScroll, { capture: true, passive: true });
+    } else {
+      document.removeEventListener('mousedown', outside);
+      removeEventListener('scroll', onScroll, { capture: true });
+    }
   };
   menu.append(...list.map((it) => h('button', {
     type: 'button', role: 'menuitem', class: `fin-me-item${it.danger ? ' fin-me-item--danger' : ''}`, 'data-key': it.key ?? null,
