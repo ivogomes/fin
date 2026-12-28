@@ -236,6 +236,15 @@ export function icon(name) {
   }
   return svg;
 }
+// A website's logo, from icon.horse (only the domain is sent, no referrer); `fallback` (a function
+// giving an element) stands in when it doesn't load. Decoration: hidden from screen readers.
+export function siteLogo(domain, cls, fallback) {
+  return h('img', {
+    class: cls, src: `https://icon.horse/icon/${encodeURIComponent(domain)}`, alt: '', 'aria-hidden': 'true',
+    loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer', width: 32, height: 32,
+    onerror: (e) => { const el = fallback?.(); if (el) e.currentTarget.replaceWith(el); else e.currentTarget.remove(); },
+  });
+}
 // An icon-only button; `label` is its accessible name and tooltip.
 export const iconButton = (name, label, onclick, { danger = false, ...attrs } = {}) =>
   h('button', { type: 'button', class: `fin-icon-btn${danger ? ' fin-icon-btn--danger' : ''}`, 'aria-label': label, title: label, onclick, ...attrs }, icon(name));

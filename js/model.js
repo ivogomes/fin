@@ -1330,7 +1330,7 @@ const sortSubscriptions = (list) => list.sort(
 // A marked schedule with a match found (same account and description) takes its price, rhythm and
 // next date from the schedule and keeps what was found (last charge, price change); one without is
 // shown from the schedule alone. One past its end date has stopped. Each gets `scheduleId` when it
-// has a schedule, marked or not.
+// has a schedule, marked or not, and that schedule's `website` when it has one.
 export function withMarkedSchedules(found, schedules, today) {
   const key = (accountId, description) => `${accountId}|${normalize(description)}`;
   const out = found.map((x) => ({ ...x }));
@@ -1339,13 +1339,14 @@ export function withMarkedSchedules(found, schedules, today) {
     if (sc.kind === 'transfer') continue;
     const k = key(sc.accountId, sc.description);
     const hit = index.get(k);
-    if (hit) hit.scheduleId = sc.id;
+    if (hit) { hit.scheduleId = sc.id; if (sc.website != null) hit.website = sc.website; }
     if (!sc.subscription) continue;
     const perYear = timesAYear(sc);
     const fromSchedule = {
       amount: sc.amount, every: sc.every, unit: sc.unit,
       monthly: Math.round((sc.amount * perYear) / 12), yearly: Math.round(sc.amount * perYear),
       nextDate: sc.nextDate, status: sc.endDate && sc.endDate < today ? 'stopped' : 'active', marked: true, scheduleId: sc.id,
+      ...(sc.website != null && { website: sc.website }),
     };
     if (hit) Object.assign(hit, fromSchedule);
     else {
@@ -1356,6 +1357,77 @@ export function withMarkedSchedules(found, schedules, today) {
     }
   }
   return sortSubscriptions(out);
+}
+
+// The website of a subscription, from its description, for its logo: a known service's (bank
+// statements write them many ways: "NETFLIX.COM", "Spotify P2A1B3", "GOOGLE *YouTubePremium"), or
+// a domain written in it ("www.example.pt/billing"). null when there's none.
+const SERVICE_DOMAINS = [
+  // The more specific first: YouTube before Google, Prime Video before Amazon.
+  [/youtube/, 'youtube.com'], [/prime\s*video/, 'primevideo.com'], [/audible/, 'audible.com'],
+  [/amzn|amazon/, 'amazon.com'], [/netflix/, 'netflix.com'], [/spotify/, 'spotify.com'],
+  [/disney/, 'disneyplus.com'], [/hbo|max\.com/, 'max.com'], [/apple|itunes/, 'apple.com'],
+  [/google|gsuite/, 'google.com'], [/microsoft|msft|xbox|office\s*365/, 'microsoft.com'],
+  [/openai|chatgpt/, 'openai.com'], [/anthropic|claude/, 'anthropic.com'], [/github/, 'github.com'],
+  [/dropbox/, 'dropbox.com'], [/adobe/, 'adobe.com'], [/notion/, 'notion.so'], [/figma/, 'figma.com'],
+  [/icloud/, 'icloud.com'], [/playstation|sony\s*interactive/, 'playstation.com'], [/nintendo/, 'nintendo.com'],
+  [/steam/, 'steampowered.com'], [/deezer/, 'deezer.com'], [/tidal/, 'tidal.com'], [/twitch/, 'twitch.tv'],
+  [/patreon/, 'patreon.com'], [/linkedin/, 'linkedin.com'], [/duolingo/, 'duolingo.com'],
+  [/1password/, '1password.com'], [/dashlane/, 'dashlane.com'], [/nordvpn/, 'nordvpn.com'],
+  [/medium/, 'medium.com'], [/substack/, 'substack.com'], [/canva/, 'canva.com'], [/slack/, 'slack.com'],
+  [/zoom\.us|zoom\s*video/, 'zoom.us'], [/paramount/, 'paramountplus.com'], [/dazn/, 'dazn.com'],
+  [/crunchyroll/, 'crunchyroll.com'], [/strava/, 'strava.com'], [/headspace/, 'headspace.com'],
+  [/uber\s*one/, 'uber.com'], [/glovo/, 'glovoapp.com'], [/revolut/, 'revolut.com'],
+  [/vodafone/, 'vodafone.pt'], [/\bmeo\b/, 'meo.pt'], [/\bnos\b/, 'nos.pt'], [/digi\b/, 'digi.pt'],
+  [/sport\s*tv/, 'sporttv.pt'], [/hetzner/, 'hetzner.com'], [/digitalocean/, 'digitalocean.com'],
+  [/cloudflare/, 'cloudflare.com'], [/supabase/, 'supabase.com'], [/vercel/, 'vercel.com'], [/netlify/, 'netlify.com'],
+];
+export function subscriptionDomain(description) {
+  const d = normalize(description ?? '');
+  const known = SERVICE_DOMAINS.find(([re]) => re.test(d));
+  if (known) return known[1];
+  const written = d.match(/\b((?:[a-z0-9-]+\.)+(?:com|net|org|io|co|app|dev|tv|fm|me|so|ai|pt|es|fr|de|uk|eu))\b/);
+  return written ? written[1].replace(/^www\./, '') : null;
+}
+
+// A website as typed ("https://www.Netflix.com/browse") as its domain ("netflix.com"); '' when
+// nothing's typed, null when it isn't one.
+export function cleanWebsite(text) {
+  const t = String(text ?? '').trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').replace(/[/?#:].*$/, '');
+  if (!t) return '';
+  return /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(t) ? t : null;
+}
+// The website for a subscription's logo: its schedule's (`website`; '' for none), else guessed.
+export const logoDomain = (x) => (x.website != null ? x.website || null : subscriptionDomain(x.description));
+
+// The charges of active subscriptions (from withMarkedSchedules) in one calendar month (`month`,
+// 'YYYY-MM'): each one's dates in that month, worked out from its next date, back and forward, at
+// its rhythm, on the day of the month it's charged (its last charge's, else its next date's). A
+// marked one stops at its schedule's end date. { date, sub } oldest first, dearest first on a day.
+export function subscriptionCharges(subs, month, schedules = []) {
+  const first = `${month}-01`;
+  const [y, m] = month.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+  const out = [];
+  for (const x of subs) {
+    if (x.status !== 'active' || !x.nextDate) continue;
+    const rhythm = { every: x.every || 1, unit: x.unit };
+    const back = { every: -rhythm.every, unit: x.unit };
+    const anchorDay = Number((x.lastDate ?? x.nextDate).slice(8, 10));
+    const endDate = schedules.find((s) => s.id === x.scheduleId && x.marked)?.endDate ?? null;
+    let date = x.nextDate;
+    for (let i = 0; date > last && i < 600; i += 1) date = addInterval(date, back, anchorDay);
+    while (date >= first) {
+      const prev = addInterval(date, back, anchorDay);
+      if (prev < first) break;
+      date = prev;
+    }
+    for (let i = 0; date <= last && i < 40; i += 1) {
+      if (date >= first && (!endDate || date <= endDate)) out.push({ date, sub: x });
+      date = addInterval(date, rhythm, anchorDay);
+    }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date) || b.sub.amount - a.sub.amount);
 }
 
 // ── Insights ─────────────────────────────────────────────────────────────────

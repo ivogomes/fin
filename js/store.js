@@ -24,7 +24,7 @@ const TABLES = {
       low_balance: a.lowBalance ?? null, is_main: Boolean(a.isMain),
       interest_rate: a.interestRate ?? null, interest_every: a.interestEvery ?? null, interest_tax: a.interestTax ?? null, investment_kind: a.investmentKind ?? null,
       unlocks_on: a.unlocksOn ?? null, gains_tax: a.gainsTax ?? null,
-      opened_on: a.openedOn ?? null, closed_on: a.closedOn ?? null, institution: a.institution ?? null, last_four: a.lastFour ?? null,
+      opened_on: a.openedOn ?? null, closed_on: a.closedOn ?? null, institution: a.institution ?? null, last_four: a.lastFour ?? null, website: a.website ?? null,
       exclude_totals: Boolean(a.excludeTotals),
       loan_payments: a.loanPayments ?? null, loan_first: a.loanFirst ?? null, loan_changes: a.loanChanges ?? null,
     }),
@@ -49,6 +49,7 @@ const TABLES = {
       set('closedOn', r.closed_on);
       set('institution', r.institution);
       set('lastFour', r.last_four);
+      set('website', r.website);
       set('excludeTotals', r.exclude_totals);
       set('loanPayments', r.loan_payments);
       set('loanFirst', r.loan_first);
@@ -79,12 +80,14 @@ const TABLES = {
       id: s.id, description: s.description, amount: s.amount, kind: s.kind, account_id: s.accountId,
       to_account_id: s.toAccountId ?? null, category_id: categoriesOf(s)[0] ?? null, category_ids: categoriesOf(s), every: s.every, unit: s.unit,
       anchor_day: s.anchorDay ?? null, next_date: s.nextDate, end_date: s.endDate ?? null, subscription: Boolean(s.subscription),
+      website: s.website ?? null,
     }),
     from: (r) => ({
       id: r.id, description: r.description, amount: Number(r.amount), kind: r.kind, accountId: r.account_id,
       // Several categories, like a transaction; rows saved before that have only category_id.
       toAccountId: r.to_account_id, categoryIds: r.category_ids?.length ? r.category_ids : r.category_id ? [r.category_id] : [], every: r.every, unit: r.unit,
       anchorDay: r.anchor_day, nextDate: r.next_date, endDate: r.end_date, ...(r.subscription && { subscription: true }),
+      ...(r.website != null && { website: r.website }),
     }),
   },
   people: {
@@ -168,7 +171,7 @@ export const missingTables = () => [...missing];
 // app, which asks for schema.sql to be run again.
 const NEW_COLUMNS = {
   accounts: ['credit_limit', 'card_network', 'statement_day', 'due_day', 'pay_from', 'low_balance', 'is_main', 'interest_rate',
-    'interest_every', 'interest_tax', 'investment_kind', 'opened_on', 'closed_on', 'institution', 'last_four', 'exclude_totals', 'loan_payments', 'loan_first', 'loan_changes', 'unlocks_on', 'gains_tax'], categories: ['parent_id'], transactions: ['category_ids', 'kind', 'splits', 'holding_id'], settings: ['fx', 'last_backup_at', 'backup_every', 'eodhd_api_key', 'hidden_suggestions', 'birth_year'], holdings: ['price_history', 'price_date', 'google_ticker', 'coin_id'], schedules: ['subscription', 'category_ids'], assets: ['loan_id'], budgets: ['assigned'] };
+    'interest_every', 'interest_tax', 'investment_kind', 'opened_on', 'closed_on', 'institution', 'last_four', 'website', 'exclude_totals', 'loan_payments', 'loan_first', 'loan_changes', 'unlocks_on', 'gains_tax'], categories: ['parent_id'], transactions: ['category_ids', 'kind', 'splits', 'holding_id'], settings: ['fx', 'last_backup_at', 'backup_every', 'eodhd_api_key', 'hidden_suggestions', 'birth_year'], holdings: ['price_history', 'price_date', 'google_ticker', 'coin_id'], schedules: ['subscription', 'category_ids', 'website'], assets: ['loan_id'], budgets: ['assigned'] };
 let schemaOutdated = false;
 export const needsSchemaUpdate = () => schemaOutdated || missing.size > 0;
 // A database function the app calls doesn't take its arguments yet (schema.sql not run again).

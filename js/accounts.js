@@ -5,7 +5,7 @@ import { today } from './market.js';
 import {
   ACCOUNT_TYPES, ACCOUNT_TYPE_LABELS, CURRENCIES, DEFAULT_GAINS_TAX, INVESTMENT_KINDS, LOCKED_KINDS, afterTax, balanceDip, convert, paidInBetween, pprDeduction,
   crossConvert, dueAfter, investmentValueFrom, lastStatementDate, makeTransfer, newId, occurrences,
-  addInterval, annuityPayment, loanInterest, loanRateAt, loanTerm, savingsInterest, scheduledEffect, toMinor,
+  addInterval, annuityPayment, cleanWebsite, loanInterest, loanRateAt, loanTerm, savingsInterest, scheduledEffect, toMinor,
 } from './model.js';
 import { persist, transactionsComplete } from './store.js';
 import {
@@ -19,7 +19,7 @@ import { loanInsights, nextPaymentCard, openAdvanceDialog, openChangeDialog } fr
 import { accountName, fetchTransactions, transactionsSection } from './transactions.js';
 import { accountImport } from './imports.js';
 import {
-  button, dialog, field, flag, h, icon, input, latestRate, money, monthLabel, num, readPref, say, select,
+  button, dialog, field, flag, h, icon, input, siteLogo, latestRate, money, monthLabel, num, readPref, say, select,
   fullDate, shortDate, signed, tone, writePref,
 } from './ui.js';
 
@@ -72,6 +72,17 @@ export function openAccountDialog(existing = null) {
   const gainsTax = input({ type: 'number', step: '0.1', min: '0', max: '100', inputmode: 'decimal', placeholder: String(DEFAULT_GAINS_TAX), value: a0.gainsTax != null ? String(a0.gainsTax) : null });
   // Any account
   const institution = input({ type: 'text', autocomplete: 'off', value: a0.institution });
+  // Its website, for its logo on its page (none when empty).
+  const website = input({ type: 'text', inputmode: 'url', autocomplete: 'off', spellcheck: 'false', placeholder: 'e.g. cgd.pt', value: a0.website });
+  const siteHint = h('p', { class: 'fin-hint fin-site-hint', 'aria-live': 'polite' });
+  const showSite = () => {
+    const d = cleanWebsite(website.value);
+    siteHint.replaceChildren(...(d === null ? ['That doesn’t look like a website, e.g. cgd.pt.']
+      : d ? [siteLogo(d, 'fin-sub-logo', () => h('span', {}, '')), ' ', `Its page shows the logo from ${d}.`]
+        : ['Optional. Its page shows the website’s logo.']));
+  };
+  website.addEventListener('input', showSite);
+  showSite();
   const lastFour = input({ type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: '4', pattern: '\\d{4}', value: a0.lastFour, title: 'Four digits' });
   const openedOn = input({ type: 'date', value: a0.openedOn ?? null });
   const closedOn = input({ type: 'date', value: a0.closedOn ?? null });
@@ -105,10 +116,11 @@ export function openAccountDialog(existing = null) {
       !existing && field('Monthly payment', repayment, 'Leave empty to work it out from what’s owed, the rate and the payments left.'),
       !existing && field('Paid from', repayFrom, 'Scheduled as a transfer into the loan every month.')),
   };
-  const more = h('details', { class: 'fin-more', open: Boolean(a0.institution || a0.lastFour || a0.openedOn || a0.closedOn || a0.excludeTotals) },
+  const more = h('details', { class: 'fin-more', open: Boolean(a0.institution || a0.website || a0.lastFour || a0.openedOn || a0.closedOn || a0.excludeTotals) },
     h('summary', {}, 'More details'),
     h('div', { class: 'fin-grid fin-grid-2' },
       field('Bank or institution', institution),
+      h('div', { class: 'fin-field' }, field('Website', website), siteHint),
       field('Last four digits', lastFour, 'Of the card or account number. CSV imports use it to find this account.'),
       field('Opened on', openedOn), field('Closed on', closedOn, 'Net worth counts it until then.'),
       h('label', { class: 'fin-check fin-check-field' }, exclude, ' Leave out of totals (net worth and its group)')));
@@ -143,7 +155,7 @@ export function openAccountDialog(existing = null) {
       gainsTax: t === 'investment' && !LOCKED_KINDS.has(kind.value) && gainsTax.value !== '' ? Number(gainsTax.value) : null,
       loanPayments: t === 'loan' && loanCount.value !== '' ? Math.max(1, Math.round(Number(loanCount.value))) : null,
       loanFirst: (t === 'loan' && loanFirst.value) || null,
-      institution: institution.value.trim() || null, lastFour: lastFour.value.trim() || null,
+      institution: institution.value.trim() || null, website: cleanWebsite(website.value) || null, lastFour: lastFour.value.trim() || null,
       openedOn: openedOn.value || null, closedOn: closedOn.value || null, excludeTotals: exclude.checked,
     };
   };
@@ -189,6 +201,11 @@ export function openAccountDialog(existing = null) {
   dialog.replaceChildren(h('form', {
     onsubmit: async (e) => {
       e.preventDefault();
+      if (cleanWebsite(website.value) === null) {
+        error.textContent = 'That website doesn’t look right: type one like cgd.pt, or leave it empty.';
+        more.open = true; website.focus();
+        return;
+      }
       const newLoan = !existing && type.value === 'loan';
       if (newLoan && repayment.value !== '' && toMinor(repayment.value) > 0 && !repayFrom.value) {
         error.textContent = 'Pick the account the monthly payment comes from, or leave the payment empty.';
@@ -458,6 +475,10 @@ export function investmentGain(account, value = accountValue(account)) {
   return hg ? { gain: hg.gain, base: hg.cost, fromLots: true } : { gain: value - inv.invested, base: inv.invested, fromLots: false };
 }
 
+// An account's mark by its name on its page: a credit card's card mark, else its type's icon.
+const typeMark = (account) => (account.type === 'credit' ? cardMark(account, 'fin-card-mark--title')
+  : h('span', { class: `fin-group-icon fin-group-icon--title fin-group--${account.type}`, 'aria-hidden': 'true' }, icon(`type-${account.type}`)));
+
 export function renderAccount(account) {
   const value = accountValue(account);
   const inv = account.type === 'investment'
@@ -468,9 +489,9 @@ export function renderAccount(account) {
     h('div', { class: 'fin-account-head' },
       h('div', {},
         // The type's icon, as in the account list; a credit card has its card mark instead.
+        // With a website, its logo instead (and the icon back if the logo doesn't load).
         h('h2', { class: 'fin-title fin-account-title' },
-          account.type === 'credit' ? cardMark(account, 'fin-card-mark--title')
-            : h('span', { class: `fin-group-icon fin-group-icon--title fin-group--${account.type}`, 'aria-hidden': 'true' }, icon(`type-${account.type}`)),
+          account.website ? siteLogo(account.website, 'fin-account-logo', () => typeMark(account)) : typeMark(account),
           h('span', {}, account.name)),
         h('p', { class: 'fin-meta' }, [
           ACCOUNT_TYPE_LABELS[account.type] + (account.investmentKind ? `, ${INVESTMENT_KINDS[account.investmentKind].toLowerCase()}` : ''),

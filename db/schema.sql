@@ -243,6 +243,8 @@ update schedules set category_ids = array[category_id]
   where category_id is not null and category_ids = '{}';
 -- A schedule marked as a subscription (Scheduled → Subscriptions lists it).
 alter table schedules add column if not exists subscription boolean not null default false;
+-- A schedule's website, for a subscription's logo: null guesses it from the description, '' is none.
+alter table schedules add column if not exists website text;
 -- Account settings by type. Credit cards: the statement day and payment due day (of the month), and
 -- the account the card is paid from.
 alter table accounts add column if not exists statement_day integer;
@@ -272,6 +274,8 @@ alter table accounts add column if not exists institution text;
 alter table accounts add column if not exists last_four text;
 alter table accounts add column if not exists exclude_totals boolean not null default false;
 alter table accounts add column if not exists color text;
+-- An account's website (its bank's), for its logo on the account's page.
+alter table accounts add column if not exists website text;
 
 -- ── Calculations done in the database ─────────────────────────────────────────
 -- The app doesn't load every transaction on every page: these functions return what a page shows.

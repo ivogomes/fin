@@ -915,32 +915,32 @@ textarea.fin-input { resize: vertical; }
 .fin-cat-link { color: inherit; text-decoration: none; border-radius: 4px; }
 .fin-cat-link:hover { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .fin-cat-link:focus-visible { outline: 2px solid var(--f-accent); outline-offset: 2px; }
-:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar)[data-hue="1"] { --chip-bg: #E6EEFB; --chip-ink: #2A4F9E; }
-:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar)[data-hue="2"] { --chip-bg: #EFE9FB; --chip-ink: #5B3FA6; }
-:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar)[data-hue="3"] { --chip-bg: #FBE8F1; --chip-ink: #9E2D66; }
-:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar)[data-hue="4"] { --chip-bg: #FDECE1; --chip-ink: #9E4719; }
-:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar)[data-hue="5"] { --chip-bg: #FBF2D9; --chip-ink: #82600C; }
-:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar)[data-hue="6"] { --chip-bg: #E3F3E8; --chip-ink: #1D6B3C; }
-:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar)[data-hue="7"] { --chip-bg: #ECEFF1; --chip-ink: #44535D; }
+:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="1"] { --chip-bg: #E6EEFB; --chip-ink: #2A4F9E; }
+:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="2"] { --chip-bg: #EFE9FB; --chip-ink: #5B3FA6; }
+:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="3"] { --chip-bg: #FBE8F1; --chip-ink: #9E2D66; }
+:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="4"] { --chip-bg: #FDECE1; --chip-ink: #9E4719; }
+:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="5"] { --chip-bg: #FBF2D9; --chip-ink: #82600C; }
+:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="6"] { --chip-bg: #E3F3E8; --chip-ink: #1D6B3C; }
+:is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="7"] { --chip-bg: #ECEFF1; --chip-ink: #44535D; }
 @media (prefers-color-scheme: dark) {
   :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar) { --chip-bg: rgb(91 191 181 / 0.16); --chip-ink: #8AD8CF; }
-  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar)[data-hue="1"] { --chip-bg: rgb(110 150 240 / 0.18); --chip-ink: #A9C2F7; }
-  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar)[data-hue="2"] { --chip-bg: rgb(160 130 240 / 0.18); --chip-ink: #C7B5F6; }
-  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar)[data-hue="3"] { --chip-bg: rgb(240 120 170 / 0.16); --chip-ink: #F2A9C9; }
-  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar)[data-hue="4"] { --chip-bg: rgb(245 150 90 / 0.16); --chip-ink: #F5B78F; }
-  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar)[data-hue="5"] { --chip-bg: rgb(230 190 80 / 0.16); --chip-ink: #EBCB7C; }
-  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar)[data-hue="6"] { --chip-bg: rgb(90 200 130 / 0.16); --chip-ink: #93DDAE; }
-  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar)[data-hue="7"] { --chip-bg: rgb(160 175 185 / 0.16); --chip-ink: #BAC6CD; }
+  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="1"] { --chip-bg: rgb(110 150 240 / 0.18); --chip-ink: #A9C2F7; }
+  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="2"] { --chip-bg: rgb(160 130 240 / 0.18); --chip-ink: #C7B5F6; }
+  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="3"] { --chip-bg: rgb(240 120 170 / 0.16); --chip-ink: #F2A9C9; }
+  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="4"] { --chip-bg: rgb(245 150 90 / 0.16); --chip-ink: #F5B78F; }
+  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="5"] { --chip-bg: rgb(230 190 80 / 0.16); --chip-ink: #EBCB7C; }
+  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="6"] { --chip-bg: rgb(90 200 130 / 0.16); --chip-ink: #93DDAE; }
+  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="7"] { --chip-bg: rgb(160 175 185 / 0.16); --chip-ink: #BAC6CD; }
   :where(:root:not([data-theme="light"])) .fin-tag--iou { background: rgb(230 190 80 / 0.16); color: #EBCB7C; }
 }
 :where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar) { --chip-bg: rgb(91 191 181 / 0.16); --chip-ink: #8AD8CF; }
-:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar)[data-hue="1"] { --chip-bg: rgb(110 150 240 / 0.18); --chip-ink: #A9C2F7; }
-:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar)[data-hue="2"] { --chip-bg: rgb(160 130 240 / 0.18); --chip-ink: #C7B5F6; }
-:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar)[data-hue="3"] { --chip-bg: rgb(240 120 170 / 0.16); --chip-ink: #F2A9C9; }
-:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar)[data-hue="4"] { --chip-bg: rgb(245 150 90 / 0.16); --chip-ink: #F5B78F; }
-:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar)[data-hue="5"] { --chip-bg: rgb(230 190 80 / 0.16); --chip-ink: #EBCB7C; }
-:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar)[data-hue="6"] { --chip-bg: rgb(90 200 130 / 0.16); --chip-ink: #93DDAE; }
-:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar)[data-hue="7"] { --chip-bg: rgb(160 175 185 / 0.16); --chip-ink: #BAC6CD; }
+:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="1"] { --chip-bg: rgb(110 150 240 / 0.18); --chip-ink: #A9C2F7; }
+:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="2"] { --chip-bg: rgb(160 130 240 / 0.18); --chip-ink: #C7B5F6; }
+:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="3"] { --chip-bg: rgb(240 120 170 / 0.16); --chip-ink: #F2A9C9; }
+:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="4"] { --chip-bg: rgb(245 150 90 / 0.16); --chip-ink: #F5B78F; }
+:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="5"] { --chip-bg: rgb(230 190 80 / 0.16); --chip-ink: #EBCB7C; }
+:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="6"] { --chip-bg: rgb(90 200 130 / 0.16); --chip-ink: #93DDAE; }
+:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile)[data-hue="7"] { --chip-bg: rgb(160 175 185 / 0.16); --chip-ink: #BAC6CD; }
 :where(:root[data-theme="dark"]) .fin-tag--iou { background: rgb(230 190 80 / 0.16); color: #EBCB7C; }
 /* A chip with no × (one that only shows) is padded evenly, the same height as one with it. */
 .fin-cat-chip:not(:has(.fin-cat-x)) { padding: 2px 10px; min-height: 22px; }
@@ -2309,4 +2309,46 @@ label > .fin-flag { margin-right: 6px; }
   .fin-holding.is-price-loading :is(.h-price, .h-val, .h-gain) { animation: none; opacity: 0.6; }
   .fin-holding.is-price-loading .h-sym::after { animation: none; border-right-color: var(--f-accent); }
   .fin-holding.is-price-updated :is(.h-price, .h-val, .h-gain) { animation: none; }
+}
+
+/* Subscriptions: a month of charges as a calendar. A day with a charge is a tile in its category's
+   colour (data-hue, as category chips), with the subscription's initial. */
+.fin-subcal { padding: 16px 18px 18px; }
+.fin-subcal-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.fin-subcal-head .fin-label { margin: 0; text-transform: capitalize; }
+.fin-subcal-total { padding: 3px 10px; border-radius: 999px; background: var(--f-danger-soft); color: var(--f-neg); font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.fin-subcal-nav { display: flex; gap: 6px; margin-left: auto; }
+/* The grid is a container so a day's height can follow its width: square while the columns are
+   narrow, then wider than tall (up to 72px high) so the days always fill the row. */
+.fin-subcal-grid { --gap: 6px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--gap); container-type: inline-size; }
+.fin-subcal-wd { text-align: center; font-size: 12px; font-weight: 650; color: var(--f-muted); padding-bottom: 2px; }
+.fin-subcal-day {
+  position: relative; width: 100%; height: min(calc((100cqw - 6 * var(--gap)) / 7), 72px); display: grid; place-items: center;
+  border-radius: 10px; background: color-mix(in srgb, var(--f-muted) 8%, transparent);
+  border: 0; padding: 0; font: inherit; color: var(--f-muted);
+}
+.fin-subcal-day.is-blank { background: none; }
+.fin-subcal-day.is-past:not(.fin-subcal-tile) { opacity: 0.6; }
+.fin-subcal-num { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fin-subcal-day.is-today { box-shadow: inset 0 0 0 2px var(--f-text); color: var(--f-text); }
+.fin-subcal-tile { --chip-bg: #E2F0F1; --chip-ink: #0F5E6B; background: var(--chip-bg); color: var(--chip-ink); cursor: pointer; }
+.fin-subcal-tile .fin-subcal-num { position: absolute; top: 4px; left: 6px; font-size: 10px; font-weight: 700; }
+.fin-subcal-mark { font-size: 20px; font-weight: 800; line-height: 1; }
+img.fin-subcal-mark { width: 26px; height: 26px; border-radius: 7px; object-fit: contain; }
+/* A subscription's logo by its name in the lists (its initial when there's no logo). */
+.fin-sub-name { display: inline-flex; align-items: center; gap: 8px; }
+.fin-sub-logo { width: 22px; height: 22px; flex: none; border-radius: 6px; object-fit: contain; }
+.fin-site-hint { display: flex; align-items: center; gap: 8px; }
+/* An account's logo by its name on its page (when it has a website). */
+.fin-account-logo { width: 32px; height: 32px; flex: none; border-radius: 8px; object-fit: contain; }
+.fin-sub-logo.is-letter { display: inline-grid; place-items: center; font-size: 12px; font-weight: 750; background: color-mix(in srgb, var(--f-muted) 14%, transparent); color: var(--f-muted); }
+.fin-subcal-more { position: absolute; bottom: 4px; right: 5px; font-size: 10px; font-weight: 700; }
+.fin-subcal-tile.is-past { opacity: 0.75; }
+.fin-subcal-tile:hover { filter: brightness(0.96); }
+.fin-subcal-tile:focus-visible { outline: 2px solid var(--f-accent); outline-offset: 2px; }
+@media (max-width: 480px) {
+  .fin-subcal-grid { --gap: 4px; }
+  .fin-subcal-mark { font-size: 16px; }
+  img.fin-subcal-mark { width: 20px; height: 20px; }
+  .fin-subcal-tile .fin-subcal-num { top: 2px; left: 4px; }
 }

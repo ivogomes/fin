@@ -15,7 +15,7 @@ import {
   periodRange, granularity, insights, completeMonths, holdingHistory, accountRuns, historyPoints, incomeCategories, REFUNDS_UNMATCHED, netWorthHistory, isFtExport, ftImport, lotSummary, lotGains, investedHistory,
   descriptionIndex, suggestDescriptions, filterTransactions, ruleSuggestion,
   parseFrequency, addInterval, occurrences, forecast, scheduledTransactions, advanceSchedule,
-  splitsOf, scaleSplits, DIVIDENDS, recurringGroups, suggestSchedules, xirr, lotFlows, returnSummary, findSubscriptions, withMarkedSchedules, timesAYear,
+  splitsOf, scaleSplits, DIVIDENDS, recurringGroups, suggestSchedules, xirr, lotFlows, returnSummary, findSubscriptions, withMarkedSchedules, subscriptionCharges, subscriptionDomain, cleanWebsite, logoDomain, timesAYear,
   lastStatementDate, dueAfter, balanceDip, savingsInterest, loanPlan, annuityPayment, loanInterestSoFar, loanTerm, loanRateAt, loanInterestRow, goalProgress,
   cashflowFlows, previousPeriod, runningSpending, goalProjection, lastMonthEnds, monthlyAverage,
 } from '../js/model.js';
@@ -1583,4 +1583,57 @@ test('lastMonthEnds and monthlyAverage: what went in a month over the last whole
   assert.equal(monthlyAverage(values, dates, '2026-09-15'), 700); // started in September: October and November, 1,400 over 2
   assert.equal(monthlyAverage(values, dates, '2026-11-15'), null); // no whole month yet
   assert.equal(monthlyAverage(values, dates, null), null);
+});
+
+test('subscriptionCharges: the charges of active subscriptions in a month', () => {
+  const subs = [
+    { id: 'a', status: 'active', amount: 1099, every: 1, unit: 'month', lastDate: '2026-11-30', nextDate: '2026-12-30' },
+    { id: 'b', status: 'active', amount: 500, every: 1, unit: 'week', lastDate: '2026-12-14', nextDate: '2026-12-21' },
+    { id: 'c', status: 'active', amount: 9000, every: 1, unit: 'year', lastDate: '2026-03-05', nextDate: '2027-03-05' },
+    { id: 'd', status: 'stopped', amount: 700, every: 1, unit: 'month', lastDate: '2026-06-02', nextDate: '2026-07-02' },
+    { id: 'e', status: 'active', amount: 300, every: 1, unit: 'month', nextDate: '2027-01-31', marked: true, scheduleId: 's1' },
+  ];
+  const dec = subscriptionCharges(subs, '2026-12').map((c) => `${c.date} ${c.sub.id}`);
+  assert.deepEqual(dec, ['2026-12-07 b', '2026-12-14 b', '2026-12-21 b', '2026-12-28 b', '2026-12-30 a', '2026-12-31 e']);
+  const feb = subscriptionCharges(subs, '2027-02').map((c) => `${c.date} ${c.sub.id}`);
+  assert.ok(feb.includes('2027-02-28 e'), 'the 31st falls on the month’s last day');
+  assert.ok(feb.includes('2027-02-28 a'), 'one charged on the 30th too');
+  assert.deepEqual(subscriptionCharges(subs, '2027-03').filter((c) => c.sub.id === 'c').map((c) => c.date), ['2027-03-05']);
+  const ended = subscriptionCharges(subs, '2027-02', [{ id: 's1', endDate: '2027-01-31' }]);
+  assert.equal(ended.some((c) => c.sub.id === 'e'), false);
+});
+
+test('subscriptionDomain: a subscription’s website, for its logo', () => {
+  assert.equal(subscriptionDomain('NETFLIX.COM'), 'netflix.com');
+  assert.equal(subscriptionDomain('Spotify P2A1B3C4'), 'spotify.com');
+  assert.equal(subscriptionDomain('GOOGLE *YouTubePremium'), 'youtube.com');
+  assert.equal(subscriptionDomain('Google One'), 'google.com');
+  assert.equal(subscriptionDomain('AMZN Prime Video'), 'primevideo.com');
+  assert.equal(subscriptionDomain('Disney Plus'), 'disneyplus.com');
+  assert.equal(subscriptionDomain('www.publico.pt assinatura'), 'publico.pt');
+  assert.equal(subscriptionDomain('Ginásio Holmes Place'), null);
+  assert.equal(subscriptionDomain('Renda casa'), null);
+});
+
+test('cleanWebsite and logoDomain: a typed website, and the one a logo uses', () => {
+  assert.equal(cleanWebsite('https://www.Netflix.com/browse?x=1'), 'netflix.com');
+  assert.equal(cleanWebsite(' publico.pt '), 'publico.pt');
+  assert.equal(cleanWebsite('holmesplace.com:443'), 'holmesplace.com');
+  assert.equal(cleanWebsite(''), '');
+  assert.equal(cleanWebsite('not a site'), null);
+  assert.equal(cleanWebsite('localhost'), null);
+  assert.equal(logoDomain({ description: 'NETFLIX.COM' }), 'netflix.com');
+  assert.equal(logoDomain({ description: 'Ginásio', website: 'holmesplace.com' }), 'holmesplace.com');
+  assert.equal(logoDomain({ description: 'Claude Monet', website: '' }), null);
+});
+
+test('withMarkedSchedules: a subscription takes its schedule’s website', () => {
+  const found = [{ id: 'sub|a|gym', accountId: 'a', description: 'Ginasio', status: 'active', monthly: 3000, amount: 3000 }];
+  const schedules = [
+    { id: 's1', accountId: 'a', description: 'Ginásio', kind: 'expense', amount: 3000, every: 1, unit: 'month', nextDate: '2027-01-05', website: 'holmesplace.com' },
+    { id: 's2', accountId: 'a', description: 'Claude', kind: 'expense', amount: 500, every: 1, unit: 'month', nextDate: '2027-01-09', subscription: true, website: '' },
+  ];
+  const all = withMarkedSchedules(found, schedules, '2026-12-28');
+  assert.equal(all.find((x) => x.scheduleId === 's1').website, 'holmesplace.com');
+  assert.equal(all.find((x) => x.scheduleId === 's2').website, '');
 });

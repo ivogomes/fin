@@ -2,9 +2,9 @@
 
 import { today } from './market.js';
 import {
-  UNITS, advanceSchedule, categoriesOf, convert, crossConvert, findSubscriptions, frequencyLabel,
-  loanInterestRow, newId, normalize, occurrences, plannedTransactions, scheduledEffect, scheduledTransactions,
-  suggestSchedules, toMinor, withMarkedSchedules,
+  UNITS, advanceSchedule, categoriesOf, cleanWebsite, convert, crossConvert, findSubscriptions, frequencyLabel,
+  loanInterestRow, logoDomain, newId, normalize, occurrences, plannedTransactions, scheduledEffect, scheduledTransactions,
+  subscriptionCharges, suggestSchedules, toMinor, withMarkedSchedules,
 } from './model.js';
 import { persist } from './store.js';
 import { cardPayments, inCurrency, payCard } from './accounts.js';
@@ -19,8 +19,8 @@ import {
   pickableAccounts, pickerField, transactionForm,
 } from './transactions.js';
 import {
-  button, byCatLabel, catLabel, dialog, field, h, icon, iconButton, input, latestRate, loader, money, readPref,
-  say, select, shortDate, signed, tone, writePref,
+  button, byCatLabel, catLabel, dialog, field, h, hueOf, icon, iconButton, input, latestRate, loader, money, readPref,
+  say, select, shortDate, siteLogo, signed, tone, writePref,
 } from './ui.js';
 
 // ── scheduled transactions ───────────────────────────────────────────────────
@@ -98,6 +98,31 @@ export function openScheduleDialog(existing = null, preset = {}) {
   // Marked as a subscription: listed under Scheduled → Subscriptions (expenses only).
   const subBox = h('input', { type: 'checkbox', checked: Boolean(s.subscription) });
   const subField = h('label', { class: 'fin-check' }, subBox, ' This is a subscription');
+  // Its website, for a subscription's logo (expenses only): empty guesses it from the description;
+  // "No logo" is for a wrong guess. The hint shows the logo it gets.
+  const site = input({ type: 'text', inputmode: 'url', autocomplete: 'off', spellcheck: 'false', value: s.website || null });
+  const noLogo = h('input', { type: 'checkbox', checked: s.website === '' });
+  const siteHint = h('p', { class: 'fin-hint fin-site-hint', 'aria-live': 'polite' });
+  const siteField = h('div', { class: 'fin-field' },
+    field('Website', site), siteHint, h('label', { class: 'fin-check' }, noLogo, ' No logo'));
+  const showSite = () => {
+    site.disabled = noLogo.checked;
+    const typed = cleanWebsite(site.value);
+    const guess = logoDomain({ description: desc.value });
+    site.placeholder = guess ?? 'example.com';
+    const website = noLogo.checked ? '' : typed || null;
+    const domain = typed === null && !noLogo.checked ? null : logoDomain({ description: desc.value, website });
+    siteHint.replaceChildren(...(
+      typed === null && !noLogo.checked ? ['That doesn’t look like a website, e.g. netflix.com.']
+        : [subscriptionLogo({ description: desc.value || '?', website }), ' ',
+          noLogo.checked ? 'Shows its initial, no logo.'
+            : typed ? `Logo from ${domain}.`
+              : domain ? `Logo from ${domain}, guessed from the description. Type another website if it’s wrong.`
+                : 'No website found in the description, so it shows its initial. Type one for its logo.']));
+  };
+  for (const el of [site, desc]) el.addEventListener('input', showSite);
+  noLogo.addEventListener('change', showSite);
+  showSite();
   const fromField = field('Account', from);
   const toField = field('To account', to);
   const catField = pickerField('Categories', cats);
@@ -108,6 +133,7 @@ export function openScheduleDialog(existing = null, preset = {}) {
     to.required = transfer;
     catField.hidden = transfer;
     subField.hidden = kind.value !== 'expense';
+    siteField.hidden = kind.value !== 'expense';
   };
   kind.addEventListener('change', sync);
   sync();
@@ -119,13 +145,15 @@ export function openScheduleDialog(existing = null, preset = {}) {
     onsubmit: (e) => {
       e.preventDefault();
       if (kind.value === 'transfer' && (!to.value || to.value === from.value)) { error.textContent = 'Pick a different account to transfer to.'; to.focus(); return; }
+      if (kind.value === 'expense' && !noLogo.checked && cleanWebsite(site.value) === null) { error.textContent = 'That website doesn’t look right: type one like netflix.com, or leave it empty.'; site.focus(); return; }
+      const website = kind.value !== 'expense' ? null : noLogo.checked ? '' : cleanWebsite(site.value) || null;
       const fields = {
         description: desc.value.trim(), amount: toMinor(amount.value), kind: kind.value,
         accountId: from.value, toAccountId: kind.value === 'transfer' ? to.value : null,
         categoryIds: kind.value === 'transfer' ? [] : cats.value(), categoryId: undefined,
         every: Math.max(1, Math.round(Number(every.value))), unit: unit.value,
         anchorDay: Number(next.value.slice(8, 10)), nextDate: next.value, endDate: end.value || null,
-        subscription: kind.value === 'expense' && subBox.checked,
+        subscription: kind.value === 'expense' && subBox.checked, website,
       };
       if (existing) Object.assign(existing, fields);
       else state.schedules.push({ id: newId(), ...fields });
@@ -144,6 +172,7 @@ export function openScheduleDialog(existing = null, preset = {}) {
           every, unit)),
       field('Next date', next), field('Ends on', end, 'Optional. Leave empty to repeat until you stop it.')),
     subField,
+    siteField,
     error,
     h('div', { class: 'fin-dialog-actions' },
       button('Cancel', close),
@@ -387,6 +416,74 @@ export function openSubscriptionSchedule(x) {
 export const subCurrency = (x) => state.accounts.find((a) => a.id === x.accountId)?.currency ?? 'EUR';
 export const subEur = (x, minor) => convert(minor, latestRate(subCurrency(x)) ?? 1);
 
+// A subscription's logo, from icon.horse by its website (its schedule's, else guessed: model.js
+// logoDomain), or its initial when it has none or the logo doesn't load. Only the website's name
+// is sent, no referrer.
+const initialOf = (x) => (x.description.trim()[0] ?? '?').toUpperCase();
+export function subscriptionLogo(x, cls = 'fin-sub-logo') {
+  const domain = logoDomain(x);
+  const letter = () => h('span', { class: `${cls} is-letter`, 'aria-hidden': 'true' }, initialOf(x));
+  return domain ? siteLogo(domain, cls, letter) : letter();
+}
+
+// A month of subscription charges as a calendar: each day with a charge is a tile in the colour of
+// the subscription's category, with its logo or initial (the dearest one's, and how many more); it
+// opens that subscription's schedule. Today is outlined. Starts on this month; ‹ › move a month.
+let calMonth = null;
+function subscriptionCalendar(active) {
+  const now = today().slice(0, 7);
+  const month = calMonth ?? now;
+  const charges = subscriptionCharges(active, month, state.schedules);
+  const byDay = new Map();
+  for (const c of charges) byDay.set(c.date, [...(byDay.get(c.date) ?? []), c.sub]);
+  const total = charges.reduce((sum, c) => sum + subEur(c.sub, c.sub.amount), 0);
+  const [y, m] = month.split('-').map(Number);
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7; // weeks start on Monday
+  const title = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const weekdays = [...Array(7)].map((_, i) => new Date(Date.UTC(2024, 0, 1 + i)).toLocaleDateString(undefined, { weekday: 'narrow', timeZone: 'UTC' }));
+  const longDay = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  const move = (n) => {
+    const d = new Date(Date.UTC(y, m - 1 + n, 1));
+    calMonth = d.toISOString().slice(0, 7);
+    render(`subcal-${n < 0 ? 'prev' : 'next'}`);
+    say(d.toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' }));
+  };
+  const cells = [...Array(lead)].map(() => h('div', { class: 'fin-subcal-day is-blank', 'aria-hidden': 'true' }));
+  for (let d = 1; d <= days; d += 1) {
+    const iso = `${month}-${String(d).padStart(2, '0')}`;
+    const subs = byDay.get(iso);
+    const cls = `fin-subcal-day${iso === today() ? ' is-today' : ''}${iso < today() ? ' is-past' : ''}`;
+    if (!subs) {
+      cells.push(h('div', { class: cls }, h('span', { class: 'fin-subcal-num' }, String(d))));
+      continue;
+    }
+    const top = subs[0];
+    const what = subs.map((x) => `${x.description}, ${money(x.amount, subCurrency(x))}`).join('; ');
+    cells.push(h('button', {
+      type: 'button', class: `${cls} fin-subcal-tile`, 'data-hue': hueOf(categoriesOf(top)[0]), 'data-key': `subcal-${iso}`,
+      title: subs.map((x) => `${x.description} · ${money(x.amount, subCurrency(x))}`).join('\n'),
+      'aria-label': `${longDay(iso)}: ${what}. ${top.scheduleId ? 'Edit' : 'Schedule'} ${top.description}`,
+      'aria-haspopup': 'dialog', onclick: () => openSubscriptionSchedule(top),
+    },
+    h('span', { class: 'fin-subcal-num' }, String(d)),
+    subscriptionLogo(top, 'fin-subcal-mark'),
+    subs.length > 1 && h('span', { class: 'fin-subcal-more', 'aria-hidden': 'true' }, `+${subs.length - 1}`)));
+  }
+  return h('section', { class: 'fin-card fin-subcal', 'aria-labelledby': 'subcal-h' },
+    h('div', { class: 'fin-subcal-head' },
+      h('h3', { id: 'subcal-h', class: 'fin-label' }, title),
+      h('span', { class: 'fin-subcal-total' }, h('span', { class: 'fin-sr' }, 'Charged this month: '), money(total, 'EUR')),
+      h('div', { class: 'fin-subcal-nav' },
+        button('‹', () => move(-1), 'secondary fin-btn-sm', { 'data-key': 'subcal-prev', 'aria-label': 'Previous month' }),
+        month !== now && button('This month', () => { calMonth = null; render('subcal-next'); }, 'secondary fin-btn-sm'),
+        button('›', () => move(1), 'secondary fin-btn-sm', { 'data-key': 'subcal-next', 'aria-label': 'Next month' }))),
+    h('div', { class: 'fin-subcal-grid', role: 'presentation' },
+      weekdays.map((w) => h('div', { class: 'fin-subcal-wd', 'aria-hidden': 'true' }, w)),
+      cells),
+    charges.length === 0 && h('p', { class: 'fin-hint fin-pad-x' }, 'No subscription charges this month.'));
+}
+
 export function subscriptionsPanel() {
   const list = subscriptionsFound();
   if (list === undefined) return h('section', { class: 'fin-card' }, loader('Looking for subscriptions…'));
@@ -405,7 +502,7 @@ export function subscriptionsPanel() {
   };
   // Stacked on a phone (fin-stack), the columns lose their headers, so these few say what they are.
   const label = (text) => h('span', { class: 'fin-stack-label' }, `${text} `);
-  const name = (x) => h('td', { class: 's-desc' }, x.description,
+  const name = (x) => h('td', { class: 's-desc' }, h('span', { class: 'fin-sub-name' }, subscriptionLogo(x), x.description),
     h('span', { class: 'fin-sub' }, [...byCatLabel(categoriesOf(x)).map(catLabel), accountName(x.accountId)].filter(Boolean).join(' · ')));
   const find = (x) => pageLink('Find', { name: 'search', q: x.description }, 'fin-link fin-link-sm');
   return h('div', {},
@@ -419,6 +516,7 @@ export function subscriptionsPanel() {
           // Each rise as a monthly cost: the rise's share of the price, of what it costs a month.
           ? `+${money(rises.reduce((sum, x) => sum + subEur(x, Math.round(((x.priceChange.to - x.priceChange.from) / x.amount) * x.monthly)), 0), 'EUR')} a month in all`
           : 'no price rises seen'))),
+    active.length > 0 && subscriptionCalendar(active),
     h('section', { class: 'fin-card', 'aria-labelledby': 'subs-h' },
       h('div', { class: 'fin-card-head' }, h('h3', { id: 'subs-h', class: 'fin-label' }, 'Active ', h('span', { class: 'fin-count' }, String(active.length)))),
       active.length === 0
