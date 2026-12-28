@@ -903,7 +903,8 @@ textarea.fin-input { resize: vertical; }
    lift the name off the row's middle). */
 .fin-chip-sub { display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; margin: -4px 0 -4px 6px; border-radius: 50%; vertical-align: middle; color: var(--f-muted); }
 .fin-chip-sub .fin-icon { width: 12px; height: 12px; flex: none; }
-.fin-chip-due { background: var(--f-accent-soft); border-color: transparent; color: var(--f-accent-strong); }
+/* Due (today, overdue, in N days): solid in the accent colour, so it stands out on a due row's tint. */
+.fin-chip-due { background: var(--f-accent); border-color: transparent; color: var(--f-accent-ink); font-weight: 600; }
 /* A subscription's price change: up is money out (red), down is money saved (green); the arrow says it too. */
 .fin-chip-up { background: var(--f-danger-soft); border-color: transparent; color: var(--f-neg); }
 .fin-chip-down { background: var(--f-accent-soft); border-color: transparent; color: var(--f-pos); }
@@ -1783,6 +1784,8 @@ a.fin-break-link:focus-visible { outline: none; box-shadow: var(--f-ring); borde
 .fin-coming-date { color: var(--f-muted); font-size: 13px; }
 .fin-coming-what { min-width: 0; font-weight: 500; }
 .fin-coming-what .fin-sub { font-weight: 400; }
+/* "Due today" goes on its own line under the account and rhythm: flush left, no gap before it. */
+.fin-coming-what .fin-chip-due { display: inline-block; margin: 4px 0 0; }
 .fin-coming-actions { justify-content: flex-end; }
 .fin-coming-actions:empty { display: none; }
 /* Spending this month: one bar split by category, then the biggest with icon, amount and change. */

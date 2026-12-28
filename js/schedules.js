@@ -604,7 +604,7 @@ export function schedulesTab() {
             return h('tr', { class: due ? 'fin-due' : null },
               h('td', { class: 'fin-nowrap s-date' }, h('time', { datetime: s.nextDate }, shortDate(s.nextDate)),
                 due && h('span', { class: 'fin-chip fin-chip-inline fin-chip-due' }, due)),
-              h('td', { class: 's-desc' }, scheduleCardIcon(s), s.description, s.subscription && h('span', { class: 'fin-chip fin-chip-inline fin-chip-sub' }, icon('subscription'), 'Subscription'),
+              h('td', { class: 's-desc' }, scheduleCardIcon(s), s.description, s.subscription && h('span', { class: 'fin-chip fin-chip-inline fin-chip-sub', role: 'img', 'aria-label': 'Subscription', title: 'Subscription' }, icon('subscription')),
                 catChips(categoriesOf(s))),
               h('td', { class: 's-acc' }, scheduleAccounts(s)),
               h('td', { class: `fin-r fin-num s-amt ${s.kind === 'transfer' ? '' : tone(shown)}` }, s.kind === 'transfer' ? money(s.amount, cur) : signed(shown, cur)),
