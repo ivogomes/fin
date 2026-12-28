@@ -15,7 +15,10 @@ import {
   skipScheduled, subEur, subscriptionCalendar, subscriptionChip, subscriptionsFound,
 } from './schedules.js';
 import { accountName, allAccountsSection, selected, transferPartner } from './transactions.js';
-import { button, catIcon, catLabel, category, countUp, h, hueOf, icon, iconButton, loader, money, readPref, say, shortDate, signed, tone, writePref } from './ui.js';
+import {
+  button, category, catIcon, catLabel, countUp, h, hueOf, icon, iconButton, money, readPref, say, shortDate, signed,
+  skeleton, tone, writePref,
+} from './ui.js';
 
 // ── overview ─────────────────────────────────────────────────────────────────
 
@@ -80,10 +83,10 @@ export function renderOverview() {
         coming: () => comingUpCard(),
         subs: () => {
           const subs = subscriptionsFound();
-          return subs === undefined ? h('section', { class: 'fin-card' }, loader('Looking for subscriptions…'))
+          return subs === undefined ? h('section', { class: 'fin-card fin-pad' }, skeleton('Looking for subscriptions…', 'calendar'))
             : subscriptionCalendar(subs.filter((x) => x.status === 'active'), { onOverview: true });
         },
-        spending: () => (r && p ? monthCategoriesCard(r, p, sameDays) : h('section', { class: 'fin-card' }, loader('Working out this month…'))),
+        spending: () => (r && p ? monthCategoriesCard(r, p, sameDays) : h('section', { class: 'fin-card fin-pad' }, skeleton('Working out this month…', 'rows', 5))),
         networth: () => netWorthTrendCard(),
         investments: () => investmentsTodayCard(),
       }),
@@ -159,7 +162,7 @@ export function comingUpCard() {
     h('div', { class: 'fin-card-head' },
       h('h3', { id: 'coming-h', class: 'fin-label' }, `Coming up, next ${OVERVIEW_DAYS} days `, h('span', { class: 'fin-count' }, String(items.length))),
       pageLink('All schedules ›', { name: 'plan' }, 'fin-link fin-link-sm')),
-    !plannedReady && items.length === 0 ? loader('Looking ahead…')
+    !plannedReady && items.length === 0 ? h('div', { class: 'fin-pad' }, skeleton('Looking ahead…', 'rows', 3))
       : items.length === 0 ? h('p', { class: 'fin-empty fin-pad' }, 'Nothing scheduled or dated in the next two weeks.')
         : h('ul', { class: 'fin-coming' }, items.map((it) => {
           const due = it.s || it.pay ? dueLabel(it.date) : null;

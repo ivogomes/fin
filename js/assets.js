@@ -14,7 +14,7 @@ import { timeChart } from './holdings.js';
 import { transactionsLoaded } from './insights.js';
 import { pageLink } from './overview.js';
 import {
-  button, dialog, field, h, icon, iconButton, input, latestRate, money, num, say, select, shortDate,
+  button, dialog, emptyState, field, h, icon, iconButton, input, latestRate, money, num, say, select, shortDate,
   signed, tone,
 } from './ui.js';
 
@@ -44,7 +44,8 @@ export function renderAssets() {
     h('div', { class: 'fin-actions fin-goals-actions' },
       button('Add asset', () => openAssetDialog(), 'primary', { 'data-key': 'asset-add', 'aria-haspopup': 'dialog' })),
     own.length === 0 && sold.length === 0
-      ? h('section', { class: 'fin-card fin-pad' }, h('p', { class: 'fin-empty' }, 'No assets yet. Add a home, a car or anything else of value to follow what it’s worth.'))
+      ? h('section', { class: 'fin-card fin-pad' }, emptyState('asset-home', 'No assets yet', 'Add a home, a car or anything else of value to follow what it’s worth.',
+        button('Add an asset', () => openAssetDialog(), 'primary', { 'data-key': 'asset-add-empty', 'aria-haspopup': 'dialog' })))
       : [
         h('dl', { class: 'fin-stats' },
           h('div', { class: 'fin-stat-key' }, h('dt', {}, 'Worth'), h('dd', {}, money(total, 'EUR')),

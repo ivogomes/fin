@@ -94,6 +94,9 @@ export function viewFromUrl() {
   // The imports were separate settings pages; they're now one, with a kind (old links still work).
   const oldImport = { buxfer: 'buxfer', ft: 'holdings' }[q.get('section')];
   if (page === 'settings' && oldImport) return { name: 'settings', section: 'import', kind: oldImport };
+  // Export is part of Backup and export now; Link transfers and Duplicates are gone (open Settings).
+  if (page === 'settings' && q.get('section') === 'export') return { name: 'settings', section: 'backup' };
+  if (page === 'settings' && ['link', 'duplicates'].includes(q.get('section'))) return { name: 'settings' };
   if (PAGES.includes(page)) {
     return {
       ...(page === 'settings' && q.get('kind') && { kind: q.get('kind') }),

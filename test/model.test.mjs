@@ -9,7 +9,7 @@ import {
   crossConvert, batchRow, makeTransfer,
   parseCsv, toCsv, parseAmount, parseDate, guessDateFormat, guessDecimal, guessMapping, findHeaderRow, importRows,
   parseStatement, statementAccount, spentIn, unbudgeted, monthsBetween, budgetProgress, addMonths, assignedIn, assignedThrough, freezePast, toBudget,
-  findTransferPairs, findDuplicates, detectBuxferFile, buxferImport, isFundMovements, fundMovementsToFt,
+  detectBuxferFile, buxferImport, isFundMovements, fundMovementsToFt,
   categoryPath, categoryResolver, categoriesOf, mergeCategory, isLocked, afterTax, pprDeduction, paidInBetween, projectValue, sortedCategories, searchCategories, assetValue, assetValuations,
   parseBuxferIou, iouSign, iouType, personBalances, personHistory,
   periodRange, granularity, insights, completeMonths, holdingHistory, accountRuns, historyPoints, incomeCategories, REFUNDS_UNMATCHED, netWorthHistory, isFtExport, ftImport, lotSummary, lotGains, investedHistory,
@@ -549,18 +549,6 @@ test('import: a shared reference links a cross-currency transfer with different 
   assert.equal(res.transactions[0].transferId, res.transactions[1].transferId);
 });
 
-test('finding transfers in existing data: same date and description, opposite amounts, two accounts', () => {
-  const tx = [
-    { id: '1', accountId: 'bank', date: '2026-10-30', description: 'VWCE', amount: -338504 },
-    { id: '2', accountId: 'etf', date: '2026-10-30', description: 'vwce', amount: 338504 },
-    { id: '3', accountId: 'bank', date: '2026-10-30', description: 'Refund', amount: -500 },
-    { id: '4', accountId: 'bank', date: '2026-10-30', description: 'Refund', amount: 500 }, // same account: not a transfer
-    { id: '5', accountId: 'bank', date: '2026-10-29', description: 'X', amount: -100, transferId: 't' },
-    { id: '6', accountId: 'etf', date: '2026-10-29', description: 'X', amount: 100, transferId: 't' },
-  ];
-  assert.deepEqual(findTransferPairs(tx).map(([a, b]) => [a.id, b.id]), [['1', '2']]);
-});
-
 test('CSV: quotes, doubled quotes, newlines in cells, CRLF, BOM, semicolons', () => {
   const text = '﻿Date;Description;Amount\r\n30/10/2026;"Lunch; ""team""";-12,50\r\n29/10/2026;"Two\nlines";5\r\n\r\n';
   assert.deepEqual(parseCsv(text), [
@@ -1057,31 +1045,6 @@ test('category search: every word in the path, accents ignored, name prefix firs
   assert.deepEqual(ids('f'), ['food', 'furn', 'gro', 'rest']);
   assert.deepEqual(ids('food', ['gro']), ['food', 'rest']);
   assert.deepEqual(ids('nothing'), []);
-});
-
-test('duplicates: same account, day, type, amount and description; the best one kept first', () => {
-  const tx = [
-    { id: 'a', accountId: 'bank', date: '2026-10-01', description: 'CONTINENTE 1234', amount: -2599, categoryIds: [] },
-    { id: 'b', accountId: 'bank', date: '2026-10-01', description: 'Continente 9876', amount: -2599, categoryIds: ['food'] },
-    { id: 'c', accountId: 'bank', date: '2026-10-02', description: 'Continente', amount: -2599, categoryIds: [] }, // the next day
-    { id: 'd', accountId: 'card', date: '2026-10-01', description: 'Continente 1234', amount: -2599, categoryIds: [] }, // other account
-    { id: 'e', accountId: 'bank', date: '2026-10-01', description: 'Continente', amount: -2600, categoryIds: [] }, // other amount
-    { id: 'r', accountId: 'bank', date: '2026-10-01', description: 'Continente', amount: -2599, kind: 'refund', categoryIds: [] }, // other type
-    { id: 't', accountId: 'bank', date: '2026-10-01', description: 'Continente', amount: -2599, transferId: 'x', categoryIds: [] }, // a transfer
-    { id: 'f', accountId: 'bank', date: '2026-09-05', description: 'Netflix', amount: -1399, categoryIds: [] },
-    { id: 'g', accountId: 'bank', date: '2026-09-05', description: 'netflix', amount: -1399, memo: 'shared', categoryIds: [] },
-    { id: 'h', accountId: 'bank', date: '2026-09-05', description: 'Netflix', amount: -1399, categoryIds: [] },
-  ];
-  const groups = findDuplicates(tx);
-  assert.deepEqual(groups.map((g) => g.items.map((t) => t.id)), [['b', 'a'], ['g', 'f', 'h']]);
-  assert.equal(groups[0].key, 'dup|a,b');
-  // Answered "Not duplicates": gone, until another copy turns up.
-  assert.deepEqual(findDuplicates(tx, { dismissed: ['dup|a,b'] }).map((g) => g.key), ['dup|f,g,h']);
-  const more = [...tx, { id: 'i', accountId: 'bank', date: '2026-10-01', description: 'Continente', amount: -2599, categoryIds: [] }];
-  assert.deepEqual(findDuplicates(more, { dismissed: ['dup|a,b'] })[0].items.map((t) => t.id), ['b', 'a', 'i']);
-  // An IOU linked to a copy makes it the one to keep.
-  assert.equal(findDuplicates(tx, { linked: new Set(['h']) })[1].items[0].id, 'g'); // the memo still counts for as much
-  assert.equal(findDuplicates(tx, { linked: new Set(['f']) })[1].items[0].id, 'f');
 });
 
 test('assets: valued from the latest valuation (or the purchase), estimated at a yearly change', () => {

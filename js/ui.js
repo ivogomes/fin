@@ -170,6 +170,8 @@ export const ICONS = {
   edit: ['M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3Z', 'M13.5 6.5l3 3'],
   trash: ['M4 7h16', 'M9.5 7V4.5h5V7', 'M6.5 7l1 12.5h9l1-12.5', 'M10 11v5M14 11v5'],
   plus: ['M12 5v14M5 12h14'],
+  // A menu of more actions: three dots.
+  dots: ['M5.5 12h.01', 'M12 12h.01', 'M18.5 12h.01'],
   refund: ['M9 14 4 9l5-5', 'M4 9h10.5a5.5 5.5 0 0 1 0 11H11'],
   // Alerts: a payment that's due, a balance that runs low
   clock: ['M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z', 'M12 7.5V12l3 2'],
@@ -260,7 +262,7 @@ Object.assign(ICONS, {
   'cat-gifts': ['M4 9h16v4H4Z', 'M5.5 13v7h13v-7', 'M12 9v11', 'M12 9C11 6 7 5.5 7 7.8 7 9 9.5 9 12 9Zm0 0c1-3 5-3.5 5-1.2C17 9 14.5 9 12 9Z'],
   'cat-charity': ['M12 20s-7.5-4.6-7.5-10A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7.5 3c0 5.4-7.5 10-7.5 10Z'],
   'cat-insurance': ['M12 3.5 5 6v5.5c0 4.5 3 7.7 7 9 4-1.3 7-4.5 7-9V6Z', 'M9 12l2 2 4-4'],
-  'cat-taxes': ['M6 3.5h12v17l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5Z', 'M9 8h6M9 11.5h6M9 15h3'],
+  'cat-taxes': ['M6 3.5h12v17l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5Z', 'M9.5 15l5-7', 'M9.75 8.75h.01', 'M14.25 14.25h.01'],
   'cat-fees': ['M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z', 'M8.5 12h7'],
   'cat-interest': ['M5.5 18.5l13-13', 'M7.5 9.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z', 'M16.5 18.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z'],
   'cat-salary': ['M4 7a2 2 0 0 1 2-2h12v4', 'M4 7v11a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2Z', 'M16 14.5h.01'],
@@ -269,6 +271,40 @@ Object.assign(ICONS, {
   'cat-loan': ICONS['type-loan'],
   'cat-cash': ICONS['type-cash'],
   'cat-other': ICONS.tag,
+  'cat-bar': ['M8 3.5h8l-.5 5a3.5 3.5 0 0 1-7 0Z', 'M12 12v8', 'M8.5 20.5h7'],
+  'cat-fastfood': ['M4.5 11a7.5 6 0 0 1 15 0Z', 'M4 14.5h16', 'M5 17.5h14a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 17.5Z'],
+  'cat-flights': ['M12 3c.8 0 1.5.7 1.5 1.5V9l7 4v2l-7-2v4l2 1.5V20l-3.5-1L8.5 20v-1.5l2-1.5v-4l-7 2v-2l7-4V4.5C10.5 3.7 11.2 3 12 3Z'],
+  'cat-hotel': ['M3.5 18.5V6', 'M3.5 14h17v4.5', 'M20.5 14v-2.5a3 3 0 0 0-3-3H11V14', 'M7 11.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z'],
+  'cat-bike': ['M6 17.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z', 'M18 17.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z', 'M6 14.5l3.5-6h6l2.5 6', 'M9.5 8.5 12 14.5H6', 'M14 6h2.5'],
+  'cat-parking': ['M4.5 4.5h15v15h-15Z', 'M10 16.5v-9h3a2.5 2.5 0 0 1 0 5h-3'],
+  'cat-moving': ['M3.5 6.5h10v10h-10Z', 'M13.5 9.5h4l3 3.5v3.5h-7', 'M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z', 'M17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z'],
+  'cat-books': ['M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15.5H5.5A1.5 1.5 0 0 1 4 18Z', 'M20 5.5A1.5 1.5 0 0 0 18.5 4H13v15.5h5.5A1.5 1.5 0 0 0 20 18Z'],
+  'cat-games': ['M7 8h10a4 4 0 0 1 4 4.5l-.5 3a2.5 2.5 0 0 1-4.3 1.3L14.5 15h-5l-1.7 1.8a2.5 2.5 0 0 1-4.3-1.3l-.5-3A4 4 0 0 1 7 8Z', 'M8 10.5v3M6.5 12h3', 'M15.5 11.5h.01M17.5 13h.01'],
+  'cat-cinema': ['M4 9.5h16v10H4Z', 'M4 9.5 5.5 5 19 4.5l1 4', 'M9 5l1.5 4.5M14 4.8l1.5 4.5'],
+  'cat-camera': ['M4 8h3l1.5-2h7L17 8h3v11H4Z', 'M12 16.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z'],
+  'cat-art': ['M12 3.5a8.5 8.5 0 0 0 0 17c1 0 1.5-.7 1.5-1.5 0-1.2-1-1.5-1-2.5s.8-1.5 2-1.5h2a4 4 0 0 0 4-4c0-4.1-3.8-7.5-8.5-7.5Z', 'M7.5 12h.01M9.5 8h.01M14.5 8h.01'],
+  'cat-football': ['M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z', 'M12 8l3.3 2.4-1.3 3.9h-4l-1.3-3.9Z', 'M12 3.5V8M15.3 10.4l4.6-1.5M14 14.3l2.6 3.9M10 14.3l-2.6 3.9M8.7 10.4 4.1 8.9'],
+  'cat-party': ['M5 20.5h14', 'M5.5 20.5v-7h13v7', 'M5.5 16.5c1.5 1 3 1 4.3 0s3-1 4.4 0 3 1 4.3 0', 'M12 13.5V10', 'M12 7.5c-.8 0-1.2-.6-1.2-1.2S12 4 12 4s1.2 1.7 1.2 2.3-.4 1.2-1.2 1.2Z'],
+  'cat-garden': ['M12 20.5V11', 'M12 11C12 7 9 5 5 5c0 4 3 6 7 6Z', 'M12 13c0-3 2.5-5 6-5 0 3.5-2.5 5-6 5Z', 'M7.5 20.5h9'],
+  'cat-repairs': ['M15 4.5a4.5 4.5 0 0 0-4.2 6.1L4.5 17a1.8 1.8 0 0 0 2.5 2.5l6.4-6.3A4.5 4.5 0 0 0 19.5 9l-2.8 2.8-2.5-.5-.5-2.5 2.8-2.8c-.5-.1-1-.2-1.5-.2Z'],
+  'cat-cleaning': ['M12 3.5l1.6 4.4 4.4 1.6-4.4 1.6L12 15.5l-1.6-4.4L6 9.5l4.4-1.6Z', 'M18.5 15l.8 2 2 .7-2 .8-.8 2-.7-2-2-.8 2-.7Z'],
+  'cat-laundry': ['M5 3.5h14v17H5Z', 'M5 7.5h14', 'M12 17.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z', 'M8 5.5h.01'],
+  'cat-dentist': ['M8 4c-2.5 0-4 2-4 4.5 0 2 1 3.5 1.5 5.5S6 20 7.5 20c1.3 0 1.5-4.5 4.5-4.5s3.2 4.5 4.5 4.5c1.5 0 1.5-4 2-6S20 10.5 20 8.5C20 6 18.5 4 16 4c-1.5 0-2.5 1-4 1S9.5 4 8 4Z'],
+  'cat-glasses': ['M6.5 17a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z', 'M17.5 17a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z', 'M9.5 14h5', 'M3.5 14 5 6.5h2M20.5 14 19 6.5h-2'],
+  'cat-tobacco': ['M3.5 14.5h13v3h-13Z', 'M18.5 14.5v3M20.5 14.5v3', 'M17 11.5c0-1.5 1.5-1.5 1.5-3S17 7 17 5.5'],
+  'cat-work': ['M4 8h16v11H4Z', 'M9 8V5.5h6V8', 'M4 13h16'],
+  'cat-bank': ['M3.5 9.5 12 4.5l8.5 5Z', 'M5.5 10v7M9.5 10v7M14.5 10v7M18.5 10v7', 'M3.5 19.5h17'],
+  'cat-card': ['M3.5 6.5h17v11h-17Z', 'M3.5 10h17', 'M7 14.5h3'],
+  'cat-stocks': ['M4 19.5h16', 'M6 16l4-5 3 3 5-6', 'M15 8h3v3'],
+  'cat-crypto': ['M8 6.5h5.5a2.5 2.5 0 0 1 0 5H8Z', 'M8 11.5h6.5a2.5 2.5 0 0 1 0 5H8Z', 'M8 4.5v15', 'M10.5 4.5v2M10.5 16.5v3M13 4.5v2M13 16.5v3'],
+  'cat-calendar': ['M4.5 6h15v14h-15Z', 'M4.5 10h15', 'M8.5 4v4M15.5 4v4'],
+  'cat-building': ['M5 20.5V4.5h9v16', 'M14 9.5h5v11', 'M3.5 20.5h17', 'M8 8h.01M11 8h.01M8 11.5h.01M11 11.5h.01M8 15h.01M11 15h.01', 'M16.5 13h.01M16.5 16.5h.01'],
+  'cat-trophy': ['M8 4h8v5a4 4 0 0 1-8 0Z', 'M8 6H5.5A2.5 2.5 0 0 0 8 10', 'M16 6h2.5A2.5 2.5 0 0 1 16 10', 'M12 13v4.5', 'M8.5 20.5h7', 'M10 17.5h4'],
+  'cat-racket': ['M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z', 'M5.5 6.5a8.5 8.5 0 0 1 0 11', 'M18.5 6.5a8.5 8.5 0 0 0 0 11'],
+  'cat-swimming': ['M3 16.5c1.5-1 3-1 4.5 0s3 1 4.5 0 3-1 4.5 0 3 1 4.5 0', 'M3 20c1.5-1 3-1 4.5 0s3 1 4.5 0 3-1 4.5 0 3 1 4.5 0', 'M16.5 7.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z', 'M6 13l4-4 3 2.5 3-2'],
+  'cat-lottery': ['M6.5 4.5h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z', 'M9 9h.01M15 9h.01M12 12h.01M9 15h.01M15 15h.01'],
+  'cat-online': ['M7 18.5h10.5a4 4 0 0 0 .4-7.98A6 6 0 0 0 6.3 9.7 4.4 4.4 0 0 0 7 18.5Z'],
+  'cat-websites': ['M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z', 'M3.5 12h17', 'M12 3.5c2.3 2.3 3.5 5.2 3.5 8.5s-1.2 6.2-3.5 8.5c-2.3-2.3-3.5-5.2-3.5-8.5s1.2-6.2 3.5-8.5Z'],
 });
 export function icon(name) {
   const NS = 'http://www.w3.org/2000/svg';
@@ -282,6 +318,36 @@ export function icon(name) {
     svg.append(path);
   }
   return svg;
+}
+// A "More actions" button (three dots) opening a small menu of `items` ({ label, icon, onclick,
+// danger, key }; falsy ones are left out). ↑/↓ move through it, Esc or a click outside closes it.
+export function menuButton(label, items, { key = null } = {}) {
+  const list = items.filter(Boolean);
+  const btn = h('button', {
+    type: 'button', class: 'fin-btn secondary fin-menu-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': label, title: label, 'data-key': key,
+  }, icon('dots'));
+  const menu = h('div', { class: 'fin-me-menu fin-pop-menu', role: 'menu', hidden: true });
+  const wrap = h('span', { class: 'fin-menu-wrap' }, btn, menu);
+  const outside = (e) => { if (!wrap.contains(e.target)) open(false); };
+  const open = (on) => {
+    menu.hidden = !on;
+    btn.setAttribute('aria-expanded', String(on));
+    if (on) document.addEventListener('mousedown', outside); else document.removeEventListener('mousedown', outside);
+  };
+  menu.append(...list.map((it) => h('button', {
+    type: 'button', role: 'menuitem', class: `fin-me-item${it.danger ? ' fin-me-item--danger' : ''}`, 'data-key': it.key ?? null,
+    onclick: () => { open(false); it.onclick(); },
+  }, it.icon && icon(it.icon), it.label)));
+  btn.addEventListener('click', () => { open(menu.hidden); if (!menu.hidden) menu.querySelector('.fin-me-item')?.focus(); });
+  menu.addEventListener('keydown', (e) => {
+    const all = [...menu.querySelectorAll('.fin-me-item')];
+    const i = all.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); open(false); btn.focus(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); all[(i + 1) % all.length].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); all[(i - 1 + all.length) % all.length].focus(); }
+    else if (e.key === 'Tab') open(false);
+  });
+  return wrap;
 }
 // A website's logo, from icon.horse (only the domain is sent, no referrer); `fallback` (a function
 // giving an element) stands in when it doesn't load. Decoration: hidden from screen readers.
@@ -386,6 +452,8 @@ export function animateIn(roots, pageKey) {
       const kind = key.slice(0, key.indexOf(':'));
       if (kind === 'n') countFrom0(el);
       else if (kind === 'ring') fillRing(el);
+      else if (kind === 'donut') el.animate?.([{ transform: 'rotate(-70deg) scale(0.88)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 750, easing: EASE });
+      else if (kind === 'rings') sweepRings(el);
       else if (kind === 'bar') el.animate?.([{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: 650, easing: EASE });
       else if (kind === 'wipe') el.animate?.([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 800, easing: EASE });
     }
@@ -406,6 +474,16 @@ function countFrom0(el) {
   };
   el.textContent = fmt(0, cur);
   requestAnimationFrame(step);
+}
+// Each segment of a rings chart sweeps round in turn, from the top.
+function sweepRings(svg) {
+  [...svg.querySelectorAll('.fin-rings-seg')].forEach((seg, i) => {
+    const len = seg.getTotalLength?.();
+    if (!len || !seg.animate) return;
+    seg.style.strokeDasharray = `${len} ${len}`;
+    const a = seg.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: 650, delay: i * 60, easing: EASE, fill: 'backwards' });
+    a.onfinish = () => { seg.style.strokeDasharray = ''; };
+  });
 }
 function fillRing(el) {
   const arc = el.querySelector('.fin-ring-fill, .fin-goal-ring-done');
@@ -462,6 +540,30 @@ export function loader(text) {
     svgEl('g', { transform: 'translate(8 2) scale(0.5)' }, svgEl('g', { class: 'fin-bob' }, svgEl('path', { d: FIN_SHAPE, class: 'fin-shape' }))),
     svgEl('path', { d: wavePath(-8, 40, 14, 8, 1.6, 20), class: 'fin-wave fin-wave-front fin-wave-small' }));
   return h('div', { class: 'fin-loader', role: 'status' }, svg, h('span', {}, text));
+}
+
+// An empty list's message: a soft round icon, a title, a line on what it's for, and the action
+// that fills it (a button, optional).
+export const emptyState = (iconName, title, text, action = null) => h('div', { class: 'fin-empty-state' },
+  h('span', { class: 'fin-empty-ico', 'aria-hidden': 'true' }, icon(iconName)),
+  h('p', { class: 'fin-empty-title' }, title),
+  text && h('p', { class: 'fin-empty-text' }, text),
+  action);
+
+// A card's placeholder while it loads: grey shapes in its layout (so nothing jumps when it arrives),
+// shimmering unless motion is reduced; `text` is what's announced. Shapes: 'rows' (an icon and two
+// lines, `n` times), 'figure' (a big number, a line and a chart), 'calendar' (a month of tiles),
+// 'chart' (one block).
+export function skeleton(text, shape = 'rows', n = 4) {
+  const bone = (cls, style) => { const el = h('span', { class: `fin-bone ${cls}` }); if (style) el.style.cssText = style; return el; };
+  const rows = () => Array.from({ length: n }, (_, i) => h('div', { class: 'fin-skel-row' },
+    bone('fin-bone-ico'), h('div', { class: 'fin-skel-lines' }, bone('fin-bone-line', `width: ${70 - (i % 3) * 12}%`), bone('fin-bone-line fin-bone-sm', `width: ${40 - (i % 2) * 10}%`)),
+    bone('fin-bone-line fin-bone-amt')));
+  const kids = shape === 'figure' ? [bone('fin-bone-line fin-bone-big', 'width: 45%'), bone('fin-bone-line fin-bone-sm', 'width: 30%'), bone('fin-bone-block', 'height: 56px')]
+    : shape === 'calendar' ? [h('div', { class: 'fin-skel-cal' }, Array.from({ length: 35 }, () => bone('fin-bone-tile')))]
+      : shape === 'chart' ? [bone('fin-bone-block', 'height: 180px')]
+        : rows();
+  return h('div', { class: `fin-skel fin-skel--${shape}`, role: 'status' }, h('span', { class: 'fin-sr' }, text), h('div', { 'aria-hidden': 'true' }, kids));
 }
 
 export const monthLabel = (ym) => new Date(`${ym}-01T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });

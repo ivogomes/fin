@@ -15,11 +15,9 @@ import { pageLink } from './overview.js';
 import { chartTip, lotsOfHolding, timeChart } from './holdings.js';
 import { fetchTransactions, ratesArg, renderWhenIdle } from './transactions.js';
 import {
-  button, catIconName, catLabel, category, field, h, hideAmounts, icon, input, isPhone, latestRate, loader,
-  money, monthLabel, num, numLocale, readPref, say, select, fullDate, shortDate, shownQty, signed,
-  sparkline, tone, writePref,
-  infoNote, countUp,
-
+  button, category, catIconName, catLabel, countUp, field, fullDate, h, hideAmounts, icon, infoNote, input, isPhone,
+  latestRate, loader, money, monthLabel, num, numLocale, readPref, say, select, shortDate, shownQty, signed,
+  skeleton, sparkline, tone, writePref,
 } from './ui.js';
 
 // ── insights ─────────────────────────────────────────────────────────────────
@@ -175,7 +173,7 @@ export function donutChart(title, slices, total, { share }) {
     return n;
   };
   const S = 220; const C = S / 2; const RO = 104; const RI = 70;
-  const svg = el('svg', { viewBox: `0 0 ${S} ${S}`, class: 'fin-donut', role: 'group', 'aria-label': `${title}: ${slices.length} slices` });
+  const svg = el('svg', { viewBox: `0 0 ${S} ${S}`, class: 'fin-donut', role: 'group', 'aria-label': `${title}: ${slices.length} slices`, 'data-anim': `donut:${title}:${total}` });
   const centre = el('text', { x: C, y: C - 4, class: 'fin-donut-value', 'text-anchor': 'middle' });
   const caption = el('text', { x: C, y: C + 18, class: 'fin-donut-label', 'text-anchor': 'middle' });
   const wrap = h('div', { class: 'fin-donut-wrap' }, svg);
@@ -278,7 +276,7 @@ function ringsChart(title, outer, inner, base, summary) {
     return n;
   };
   const S = 240; const C = S / 2; const WIDTH = 9; const R_OUT = 112; const R_IN = 97;
-  const svg = el('svg', { viewBox: `0 0 ${S} ${S}`, class: 'fin-rings', role: 'group', 'aria-label': title });
+  const svg = el('svg', { viewBox: `0 0 ${S} ${S}`, class: 'fin-rings', role: 'group', 'aria-label': title, 'data-anim': `rings:${title}:${base}:${summary?.[1] ?? ''}` });
   const wrap = h('div', { class: 'fin-rings-wrap' }, svg);
   const tip = chartTip(wrap, svg);
   const CLASSES = ['fin-rings-cap', 'fin-rings-value', 'fin-rings-note', 'fin-rings-last'];
@@ -672,7 +670,7 @@ export function balanceChart(account, range) {
   const { ends } = historyPoints(range.from, to);
   if (ends.length < 2) return null;
   const runs = ask('balances_at', { p_dates: ends.map((e) => e.date), p_accounts: [account.id], p_native: true });
-  if (!runs) return h('section', { class: 'fin-card' }, loader('Working out the balance…'));
+  if (!runs) return h('section', { class: 'fin-card fin-pad' }, skeleton('Working out the balance…', 'chart'));
   const values = runMap(runs).get(account.id)?.values ?? [];
   return h('section', { class: 'fin-card fin-pad' }, timeChart(ends.map((e, i) => ({ date: e.date, v: Number(values[i] ?? 0) })), {
     id: `bal-${account.id}`, title: 'Balance', unit: `in ${account.currency}`, format: (v) => money(v, account.currency), wide: true,
@@ -1049,7 +1047,7 @@ export function netWorthTrendCard() {
       [['3m', '3M', 'the last 3 months'], ['1y', '1Y', 'the last year']].map(([t, label, long]) => h('button', {
         type: 'button', class: 'fin-seg-btn', 'aria-pressed': String(trendSpan === t), 'aria-label': `Over ${long}`, 'data-key': `nw-trend-${t}`, onclick: () => pick(t),
       }, label))));
-  if (!runs) return h('section', { class: 'fin-card fin-trend', 'aria-labelledby': 'nw-trend-h' }, head, loader('Working out the history…'));
+  if (!runs) return h('section', { class: 'fin-card fin-trend', 'aria-labelledby': 'nw-trend-h' }, head, h('div', { class: 'fin-trend-body' }, skeleton('Working out the history…', 'figure')));
   const pts = netWorthHistory({ ...state, accounts: state.accounts.filter(counted), assets: [] }, {
     from, to, today: to, holdingsValue: holdingsValueEUR, rateOf: (c) => latestRate(c) ?? 1, runs: runMap(runs), estimate: estimateOpts, dailyUpTo: 120,
   }).points;

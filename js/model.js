@@ -1067,57 +1067,6 @@ function linkPairs(group, id, anyAmount) {
   return n;
 }
 
-// Likely transfers among existing transactions: same date and description, exact opposite amounts,
-// different accounts, not linked yet. Returns [out, in] pairs without changing anything.
-export function findTransferPairs(transactions) {
-  const groups = new Map();
-  for (const t of transactions) {
-    if (t.transferId || !t.amount) continue;
-    const g = `${t.date}|${Math.abs(t.amount)}|${normalize(t.description)}`;
-    if (!groups.has(g)) groups.set(g, []);
-    groups.get(g).push(t);
-  }
-  const pairs = [];
-  for (const group of groups.values()) {
-    const ins = group.filter((t) => t.amount > 0);
-    const used = new Set();
-    for (const out of group.filter((t) => t.amount < 0)) {
-      const match = ins.find((t) => !used.has(t) && t.accountId !== out.accountId);
-      if (match) { used.add(match); pairs.push([out, match]); }
-    }
-  }
-  return pairs;
-}
-
-// Likely duplicates, as after importing the same file twice: transactions in the same account, on
-// the same day, of the same type (an expense, income, a refund, a dividend, an opening balance or
-// one side of a transfer), with the same amount and description (case, accents and numbers ignored:
-// card and reference numbers often differ between exports). Returns groups of two or more, newest
-// first: { key, items }, with `items[0]` the one worth keeping (categories, a memo, a split, an IOU
-// in `linked`). `dismissed` holds keys answered "Not duplicates"; a group that gains another copy
-// has a new key and shows again.
-export function findDuplicates(transactions, { dismissed = [], linked = new Set() } = {}) {
-  const skip = new Set(dismissed);
-  const byKey = new Map();
-  for (const t of transactions) {
-    if (!t.amount) continue;
-    const desc = normalize(t.description).replace(/\d+/g, ' ').replace(/\s+/g, ' ').trim();
-    const type = t.transferId ? 'transfer' : t.kind ?? '';
-    const k = `${t.accountId}|${t.date}|${type}|${t.amount}|${desc}`;
-    if (!byKey.has(k)) byKey.set(k, []);
-    byKey.get(k).push(t);
-  }
-  const worth = (t) => (categoriesOf(t).length ? 8 : 0) + (t.memo ? 4 : 0) + (t.splits?.length ? 4 : 0) + (linked.has(t.id) ? 4 : 0);
-  const out = [];
-  for (const list of byKey.values()) {
-    if (list.length < 2) continue;
-    const key = `dup|${list.map((t) => t.id).sort().join(',')}`;
-    if (skip.has(key)) continue;
-    out.push({ key, items: [...list].sort((a, b) => worth(b) - worth(a) || a.id.localeCompare(b.id)) });
-  }
-  return out.sort((a, b) => b.items[0].date.localeCompare(a.items[0].date));
-}
-
 // ── Scheduled (recurring) transactions ───────────────────────────────────────
 // A schedule: { id, description, amount (positive minor units), kind: 'expense'|'income'|'transfer',
 // accountId, toAccountId (transfers), categoryIds (several, like a transaction's; older ones had a
@@ -1526,6 +1475,41 @@ export const CATEGORY_ICONS = [
   ['savings', 'Savings', /saving|poupanc/],
   ['loan', 'Loans', /\bloans?\b|emprestimo|credito/],
   ['cash', 'Cash', /\bcash\b|dinheiro|\batm\b|multibanco|levantamento/],
+  // Added later, after the first ones, so names those already matched keep their icon.
+  ['bar', 'Drinks and bars', /\bbar(es|s)?\b|\bpubs?\b|cerveja|\bbeer|\bwine|vinhos?\b|drinks|bebidas|copos/],
+  ['fastfood', 'Fast food', /burger|pizza|mcdonald|\bkfc\b|telepizza|kebab/],
+  ['flights', 'Flights', /airline|ryanair|easyjet|\btap\b|aeroporto|airport/],
+  ['hotel', 'Hotels', /hoteis|hostel|booking|alojamento|lodging/],
+  ['bike', 'Bike and scooter', /bicicleta|\bbikes?\b|scooter|trotinete|\bgira\b|ciclismo|cycling/],
+  ['parking', 'Parking', /parque|parquimetro|emel\b/],
+  ['moving', 'Moving and delivery', /mudanca|moving|delivery|entregas?\b|correios|\bctt\b|shipping|portes|envios?\b/],
+  ['books', 'Books', /livraria|bertrand|\bfnac\b|kindle|audible/],
+  ['games', 'Games', /videogames|playstation|xbox|nintendo|\bsteam\b|gaming/],
+  ['cinema', 'Cinema and theatre', /teatro|theat(er|re)|espetacul|show\b/],
+  ['camera', 'Photography', /photo|foto|camera/],
+  ['art', 'Art and crafts', /\bart\b|\barte\b|artes|crafts?\b|artesanato|museu|museum|pintura/],
+  ['football', 'Football', /football|futebol|soccer|\bbenfica\b|\bsporting\b|\bporto\b|bola\b/],
+  ['party', 'Celebrations', /festas?\b|party|celebra|aniversario|birthday|casamento|wedding|natal|christmas/],
+  ['garden', 'Garden and plants', /garden|jardim|jardinagem|plantas?\b|plants?\b|flores|flowers|florista/],
+  ['repairs', 'Repairs and DIY', /repair|repara|\bdiy\b|bricolage|ferramentas|tools|leroy|aki\b|canalizador|plumber|eletricista/],
+  ['cleaning', 'Cleaning', /clean|limpeza|empregada|housekeep|detergente/],
+  ['laundry', 'Laundry', /laundry|lavandaria|lavagem|engomadoria|dry clean/],
+  ['dentist', 'Dentist', /dentist|dentaria|dental|ortodont/],
+  ['glasses', 'Glasses and optician', /oculos|glasses|lentes|lenses|opticia/],
+  ['tobacco', 'Tobacco', /tabaco|tobacco|cigar|tabacaria|vape/],
+  ['work', 'Work and business', /\bwork\b|trabalho|business|negocios?\b|empresa|freelanc|escritorio|office|coworking/],
+  ['bank', 'Bank', /banco\b|\bcgd\b|millennium|santander|novo banco|\bbpi\b|montepio/],
+  ['card', 'Card payments', /cartao|cards?\b|visa\b|mastercard|revolut/],
+  ['stocks', 'Stocks', /bolsa|shares|trading|broker|degiro|trade republic/],
+  ['crypto', 'Crypto', /bitcoin|\bbtc\b|ethereum|binance|coinbase|kraken/],
+  ['calendar', 'Events and bookings', /reserva|booking|agenda|appointment|marcac/],
+  ['building', 'Building and condominium', /predio|edificio|building|apartamento|apartment|\bflat\b|administracao/],
+  ['trophy', 'Sports', /desportos|sports|clube|club|competi|torneio|tournament|quotas?\b/],
+  ['racket', 'Racket sports', /squash|badminton|raquete|racket/],
+  ['swimming', 'Swimming', /natacao|swim|piscina|\bpool\b|praia|beach|surf/],
+  ['lottery', 'Lotteries and betting', /lotar|loteri|lottery|euromilh|totoloto|totobola|raspadinha|apostas?\b|betting|\bbets?\b|placard|betclic|casino|jogos santa casa/],
+  ['online', 'Online services', /online|cloud|saas|icloud|dropbox|google one|microsoft|adobe|chatgpt|openai|notion|\bvpn\b/],
+  ['websites', 'Websites', /website|\bsites?\b|dominios?\b|domains?\b|hosting|wordpress|squarespace|wix\b/],
   ['other', 'Other', /misc|\bother\b|outros|diversos|general|geral/],
 ];
 export const CATEGORY_ICON_KEYS = new Set(CATEGORY_ICONS.map(([k]) => k));

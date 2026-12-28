@@ -245,7 +245,7 @@ export function openChangeDialog(account) {
   const s = repaymentOf(account);
   const update = h('input', { type: 'checkbox', checked: true });
   const error = h('p', { class: 'fin-error', role: 'alert' });
-  const close = () => { dialog.close(); render('loan-change'); };
+  const close = () => { dialog.close(); render('account-more'); };
   dialog.replaceChildren(h('form', {
     onsubmit: (e) => {
       e.preventDefault();
@@ -338,7 +338,7 @@ export function openAdvanceDialog(account) {
     out.replaceChildren(...lines.map((t) => h('p', {}, t)));
   }
   [amount, feePct].forEach((el) => el.addEventListener('input', preview));
-  const close = () => { dialog.close(); render('loan-advance'); };
+  const close = () => { dialog.close(); render('account-more'); };
 
   dialog.replaceChildren(h('form', {
     onsubmit: (e) => {

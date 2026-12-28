@@ -1,24 +1,22 @@
 // Settings: its pages and navigation, category management, and the smaller settings sections.
 
 import {
-  categoriesOf, categorize, defaultState, findDuplicates, findTransferPairs, mergeCategory, newId, normalize,
-  sortedCategories, splitsOf,
+  categoriesOf, categorize, defaultState, mergeCategory, newId, normalize, sortedCategories, splitsOf,
   CATEGORY_ICONS, categoryIcon,
 } from './model.js';
 import { today } from './market.js';
 import { clearTables, persist, transactionsComplete } from './store.js';
 import {
-  avatar, deleteTransactions, profile, refreshPrices, render, setEditingTxId, setHideAmounts, setTxPage,
-  setView, signOutNow, state, totalsOf, undoable, view,
+  avatar, profile, refreshPrices, render, setEditingTxId, setHideAmounts, setTxPage, setView, signOutNow, state,
+  totalsOf, undoable, view,
 } from './app.js';
 import { backupSection, exportSection } from './backups.js';
-import { decimal2, importKind, importPage, importTabs, setBuxferDraft, setImportDraft } from './imports.js';
+import { importKind, importPage, importTabs, setBuxferDraft, setImportDraft } from './imports.js';
 import { pageLink } from './overview.js';
-import { accountName, catChips, needEverything } from './transactions.js';
+import { needEverything } from './transactions.js';
 import {
-  NUMBER_FORMATS, button, isPhone, catLabel, catOptions, category, field, h, hideAmounts, icon, input,
-  numberFormat, say, select, setNumberFormat, shortDate, signed, writePref,
-  catIcon, hueOf, infoNote,
+  NUMBER_FORMATS, button, isPhone, catLabel, catOptions, category, field, h, hideAmounts, icon, input, numberFormat,
+  say, select, setNumberFormat, writePref, catIcon, hueOf,
 } from './ui.js';
 
 // ── main: settings ───────────────────────────────────────────────────────────
@@ -27,15 +25,13 @@ import {
 export const SETTINGS_PAGES = [
   { key: 'categories', icon: 'tag', label: 'Categories', group: 'Organise', needsAll: true, render: () => categoriesSection() },
   { key: 'rules', icon: 'bolt', label: 'Category rules', group: 'Organise', needsAll: true, render: () => rulesSection() },
-  { key: 'market', icon: 'type-investment', label: 'Market data', group: 'Prices', render: () => marketSection() },
-  { key: 'backup', icon: 'cloud-up', label: 'Backup and restore', group: 'Data', needsAll: true, render: () => backupSection() },
   // One page for every import, with the kind picked at the top (holdings don't need every transaction).
   { key: 'import', icon: 'import', label: 'Import', group: 'Data', needsAll: () => importKind() !== 'holdings', render: () => importPage() },
-  { key: 'link', icon: 'link', label: 'Link transfers', group: 'Data', needsAll: true, render: () => linkTransfersSection() },
-  { key: 'duplicates', icon: 'copy', label: 'Duplicates', group: 'Data', needsAll: true, render: () => duplicatesSection() },
-  { key: 'export', icon: 'export', label: 'Export', group: 'Data', needsAll: true, render: () => exportSection() },
+  // Backups and the CSV export on one page.
+  { key: 'backup', icon: 'cloud-up', label: 'Backup and export', group: 'Data', needsAll: true, render: () => [backupSection(), exportSection()] },
   { key: 'delete', icon: 'trash', label: 'Delete all data', group: 'Data', render: () => deleteAllSection() },
   { key: 'display', icon: 'monitor', label: 'Display', group: 'Account', render: () => displaySection() },
+  { key: 'market', icon: 'type-investment', label: 'Market data', group: 'Account', render: () => marketSection() },
   { key: 'account', icon: 'person', label: 'Your account', group: 'Account', render: () => accountSection() },
 ];
 export let settingsPage = 'categories'; // remembered while the page stays open
@@ -289,98 +285,6 @@ export function deleteAllSection() {
     h('div', { class: 'fin-grid fin-mt' }, field('Type DELETE to confirm', confirmIn)),
     h('p', { id: 'del-hint', class: 'fin-sr' }, 'The delete button turns on once DELETE is typed.'),
     go);
-}
-
-// For transactions imported before transfers were recognised: find the two sides and link them,
-// after showing what will change.
-export function linkTransfersSection() {
-  const pairs = findTransferPairs(state.transactions);
-  const accName = (id) => state.accounts.find((a) => a.id === id)?.name ?? '';
-  return h('section', { class: 'fin-card fin-pad', 'aria-labelledby': 'link-h' },
-    h('h3', { id: 'link-h', class: 'fin-label', tabindex: '-1', 'data-key': 'link-h' }, 'Link transfers'),
-    h('p', { class: 'fin-hint' }, 'Turns pairs of transactions in two accounts (same date and description, opposite amounts) into transfers.'),
-    pairs.length === 0
-      ? h('p', { class: 'fin-empty' }, 'No unlinked transfers found.')
-      : [
-        h('p', {}, h('strong', {}, `${pairs.length} likely transfer${pairs.length === 1 ? '' : 's'}`)),
-        h('div', { class: 'fin-scroll' }, h('table', { class: 'fin-table' },
-          h('caption', { class: 'fin-sr' }, 'Transfers that will be linked'),
-          h('thead', {}, h('tr', {}, ['Date', 'Description', 'Amount', 'From', 'To'].map((t, i) =>
-            h('th', { scope: 'col', class: i === 2 ? 'fin-r' : null }, t)))),
-          h('tbody', {}, pairs.slice(0, 10).map(([out, inn]) => h('tr', {},
-            h('td', { class: 'fin-nowrap' }, shortDate(out.date)), h('td', {}, out.description),
-            h('td', { class: 'fin-r fin-num' }, decimal2(-out.amount)),
-            h('td', {}, accName(out.accountId)), h('td', {}, accName(inn.accountId))))))),
-        pairs.length > 10 && h('p', { class: 'fin-hint' }, `and ${pairs.length - 10} more.`),
-        h('div', { class: 'fin-actions fin-mt' }, button(`Link ${pairs.length} transfer${pairs.length === 1 ? '' : 's'}`, () => {
-          for (const [out, inn] of pairs) {
-            const transferId = newId();
-            for (const t of [out, inn]) { t.transferId = transferId; t.categoryIds = []; }
-          }
-          persist(); render('link-h');
-          say(`Linked ${pairs.length} transfers.`);
-        }, 'primary')),
-      ]);
-}
-
-// Likely duplicates (findDuplicates in model.js), as after importing the same file twice. Each group
-// shows its copies with a choice of which to keep (the suggested one first); the others can be
-// deleted, a group at a time or all at once (with Undo), or a group answered "Not duplicates"
-// (remembered, like turned-down suggestions). `dupKeep` holds the choices made on this page.
-const dupKeep = new Map();
-export function duplicatesSection() {
-  const linked = new Set(state.ious.map((e) => e.transactionId).filter(Boolean));
-  const groups = findDuplicates(state.transactions, { dismissed: state.settings.hiddenSuggestions ?? [], linked });
-  const keepOf = (g) => (g.items.some((t) => t.id === dupKeep.get(g.key)) ? dupKeep.get(g.key) : g.items[0].id);
-  const extras = (g) => g.items.filter((t) => t.id !== keepOf(g)).map((t) => t.id);
-  const total = groups.reduce((n, g) => n + g.items.length - 1, 0);
-  const notDuplicates = (g) => {
-    state.settings.hiddenSuggestions = [...(state.settings.hiddenSuggestions ?? []), g.key];
-    persist(); render('dup-h');
-    say(`“${g.items[0].description}” won’t be shown as a duplicate again.`);
-  };
-  const cur = (t) => state.accounts.find((a) => a.id === t.accountId)?.currency ?? 'EUR';
-  const copy = (g, t, gi) => {
-    const radio = h('input', { type: 'radio', name: `dup-${gi}`, value: t.id, checked: t.id === keepOf(g), 'data-key': `dup-${t.id}` });
-    // The choice is kept here, not something to save, so leaving the page doesn't ask about it.
-    radio.addEventListener('change', () => {
-      dupKeep.set(g.key, t.id);
-      for (const r of document.getElementsByName(radio.name)) r.defaultChecked = r.checked;
-    });
-    const tags = [t.transferId && 'transfer', linked.has(t.id) && 'IOU', splitsOf(t) && 'split'].filter(Boolean);
-    return h('li', {}, h('label', { class: 'fin-check fin-dup-copy' }, radio,
-      h('span', { class: 'fin-dup-main' },
-        h('span', {}, h('time', { datetime: t.date }, shortDate(t.date)), ' · ', t.description,
-          tags.length > 0 && h('span', { class: 'fin-muted' }, ` · ${tags.join(', ')}`)),
-        t.memo && h('span', { class: 'fin-sub' }, t.memo),
-        catChips(categoriesOf(t)))));
-  };
-  return h('section', { class: 'fin-card fin-pad', 'aria-labelledby': 'dup-h' },
-    h('h3', { id: 'dup-h', class: 'fin-label', tabindex: '-1', 'data-key': 'dup-h' }, 'Duplicates'),
-    h('p', { class: 'fin-hint' }, 'Transactions that look entered twice. Pick the copy to keep.'),
-    infoNote('How they’re found', 'Same account, day, type, amount and description (numbers in it, like card or reference numbers, aside), as after importing a file again. The copy with categories, a memo or links comes first. Deleting one side of a transfer deletes its other side too.'),
-    groups.length === 0
-      ? h('p', { class: 'fin-empty' }, 'No duplicates found.')
-      : [
-        h('div', { class: 'fin-actions fin-mt' },
-          h('p', { class: 'fin-dup-count' }, h('strong', {}, `${groups.length} group${groups.length === 1 ? '' : 's'}`), `, ${total} extra cop${total === 1 ? 'y' : 'ies'}`),
-          button(`Delete ${total} extra cop${total === 1 ? 'y' : 'ies'}`, () => deleteTransactions(new Set(groups.flatMap(extras))), 'danger', { 'data-key': 'dup-all' })),
-        h('ul', { class: 'fin-dups' }, groups.map((g, gi) => {
-          const t0 = g.items[0];
-          const legendId = `dup-l-${gi}`;
-          return h('li', {}, h('fieldset', { class: 'fin-dup' },
-            h('legend', { id: legendId }, h('strong', {}, t0.description), ' · ', accountName(t0.accountId), ' · ',
-              h('span', { class: `fin-num ${t0.amount < 0 ? 'fin-neg' : 'fin-pos'}` }, signed(t0.amount, cur(t0)))),
-            h('p', { class: 'fin-sr' }, 'Pick the one to keep.'),
-            h('ul', { class: 'fin-dup-copies' }, g.items.map((t) => copy(g, t, gi))),
-            h('div', { class: 'fin-actions' },
-              button(g.items.length === 2 ? 'Delete the other copy' : `Delete the other ${g.items.length - 1}`, () => deleteTransactions(new Set(extras(g))), 'secondary fin-btn-sm',
-                { 'aria-describedby': legendId }),
-              button('Not duplicates', () => notDuplicates(g), 'secondary fin-btn-sm', { 'aria-describedby': legendId }),
-              // That day in that account, in Search: the copies with what's around them, to check before deleting.
-              pageLink(`See ${shortDate(t0.date)} in ${accountName(t0.accountId)} ›`, { name: 'search', accounts: [t0.accountId], from: t0.date, to: t0.date }, 'fin-link'))));
-        })),
-      ]);
 }
 
 // ── category management ──────────────────────────────────────────────────────

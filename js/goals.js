@@ -15,7 +15,8 @@ import { ask, estimateOpts, holdingsValueEUR, returnFlows, runMap, transactionsL
 import { chartTip } from './holdings.js';
 import { ratesArg } from './transactions.js';
 import {
-  button, dialog, field, fullDate, h, iconButton, input, isPhone, latestRate, loader, money, monthLabel, num, shortDate,
+  button, dialog, emptyState, field, fullDate, h, iconButton, input, isPhone, latestRate, money, monthLabel, num,
+  shortDate, skeleton,
 } from './ui.js';
 
 // Accounts that can hold savings (not cards or loans, which are owed).
@@ -124,12 +125,13 @@ export function renderGoals() {
     h('div', { class: 'fin-actions fin-goals-actions' },
       button('Add goal', () => openGoalDialog(), 'primary', { 'data-key': 'goal-add', 'aria-haspopup': 'dialog' })),
     state.goals.length === 0
-      ? h('section', { class: 'fin-card fin-pad' }, h('p', { class: 'fin-empty' }, 'No goals yet. Add one for something you’re saving for, like an emergency fund or a house deposit, and the accounts that go toward it.'))
+      ? h('section', { class: 'fin-card fin-pad' }, emptyState('goal', 'No goals yet', 'Save toward something, like an emergency fund or a house deposit, and see when you’ll get there.',
+        button('Add a goal', () => openGoalDialog(), 'primary', { 'data-key': 'goal-add-empty', 'aria-haspopup': 'dialog' })))
       : (() => {
         const runs = paceRuns();
         const past = historyRuns();
         return runs === undefined || past === undefined
-          ? h('section', { class: 'fin-card' }, loader('Working out what goes into your goals…'))
+          ? h('section', { class: 'fin-card fin-pad' }, skeleton('Working out what goes into your goals…', 'rows', 3))
           : h('div', { class: 'fin-asset-grid' }, state.goals.map((g) => goalCard(g, runs, past)));
       })());
 }

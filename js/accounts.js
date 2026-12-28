@@ -19,9 +19,8 @@ import { loanInsights, nextPaymentCard, openAdvanceDialog, openChangeDialog } fr
 import { accountName, fetchTransactions, transactionsSection } from './transactions.js';
 import { accountImport } from './imports.js';
 import {
-  button, dialog, field, flag, h, icon, input, siteLogo, latestRate, money, monthLabel, num, readPref, say, select,
-  fullDate, shortDate, signed, tone, writePref, countUp,
-
+  button, countUp, dialog, field, flag, fullDate, h, icon, input, latestRate, menuButton, money, monthLabel, num,
+  readPref, say, select, shortDate, signed, siteLogo, tone, writePref,
 } from './ui.js';
 
 // ── account dialog ───────────────────────────────────────────────────────────
@@ -261,7 +260,7 @@ export function setArchived(account, archived) {
   }
   account.archived = archived;
   persist();
-  render(archived ? 'unarchive-account' : 'archive-account');
+  render('account-more');
   say(archived ? `${account.name} archived. Its transactions are kept.` : `${account.name} restored.`);
 }
 
@@ -509,16 +508,15 @@ export function renderAccount(account) {
           account.archived && 'Archived',
         ].filter(Boolean).join(' · '))),
       h('div', { class: 'fin-actions' },
-        // A loan's own actions: a payment made ahead of time, and the bank changing its rate or term.
-        account.type === 'loan' && !account.archived && accountValue(account) < 0 && [
-          button('Pay in advance…', () => openAdvanceDialog(account), 'secondary', { 'data-key': 'loan-advance', 'aria-haspopup': 'dialog' }),
-          button('Change rate or term…', () => openChangeDialog(account), 'secondary', { 'data-key': 'loan-change', 'aria-haspopup': 'dialog' }),
-        ],
+        // Edit stays in view; the rest (a loan's own actions, archiving, deleting) is in the menu.
         button('Edit', () => openAccountDialog(account), 'secondary', { 'data-key': 'edit-account' }),
-        account.archived
-          ? button('Unarchive', () => setArchived(account, false), 'secondary', { 'data-key': 'unarchive-account' })
-          : button('Archive', () => setArchived(account, true), 'secondary', { 'data-key': 'archive-account' }),
-        button('Delete', async () => {
+        menuButton(`More actions for ${account.name}`, [
+          account.type === 'loan' && !account.archived && accountValue(account) < 0 && { label: 'Pay in advance…', icon: 'coin', key: 'loan-advance', onclick: () => openAdvanceDialog(account) },
+          account.type === 'loan' && !account.archived && accountValue(account) < 0 && { label: 'Change rate or term…', icon: 'sliders', key: 'loan-change', onclick: () => openChangeDialog(account) },
+          account.archived
+            ? { label: 'Unarchive', icon: 'type-archived', key: 'unarchive-account', onclick: () => setArchived(account, false) }
+            : { label: 'Archive', icon: 'type-archived', key: 'archive-account', onclick: () => setArchived(account, true) },
+          { label: 'Delete account…', icon: 'trash', danger: true, key: 'delete-account', onclick: async () => {
           if (!confirm(`Delete "${account.name}" and everything in it?`)) return;
           // All of its transactions are needed here, so undo can bring every one of them back.
           if (!transactionsComplete()) {
@@ -536,8 +534,8 @@ export function renderAccount(account) {
             state.schedules = state.schedules.filter((x) => x.accountId !== account.id && x.toAccountId !== account.id);
             setView({ name: 'account', id: [...state.accounts].sort(byName).find((a) => !a.archived)?.id });
           });
-
-        }, 'danger', { 'aria-label': `Delete account ${account.name}` }))),
+        } },
+        ], { key: 'account-more' }))),
     account.archived && h('p', { class: 'fin-notice' },
       'This account is archived. It is hidden from the account groups and left out of net worth. Its transactions are kept.'),
     !account.archived && alertsBox(accountAlerts(account)),

@@ -19,9 +19,8 @@ import {
   pickableAccounts, pickerField, transactionForm, txIcon,
 } from './transactions.js';
 import {
-  button, byCatLabel, catIcon, catLabel, dialog, field, h, hueOf, icon, iconButton, input, latestRate, loader, money, readPref,
-  say, select, shortDate, siteLogo, signed, tone, writePref,
-  infoNote,
+  button, byCatLabel, catIcon, catLabel, dialog, emptyState, field, h, hueOf, icon, iconButton, infoNote, input,
+  latestRate, money, readPref, say, select, shortDate, signed, siteLogo, skeleton, tone, writePref,
 } from './ui.js';
 
 // ── scheduled transactions ───────────────────────────────────────────────────
@@ -40,8 +39,11 @@ export function scheduleCardIcon(s) {
 // or a transfer's.
 export const scheduleIcon = (s) => {
   const first = categoriesOf(s)[0];
-  return s.kind === 'transfer' || !first ? catIcon(null, { iconName: s.kind === 'transfer' ? 'transfer' : 'cat-other', cls: 'fin-cat-icon fin-tx-icon' })
-    : catIcon(first, { cls: 'fin-cat-icon fin-tx-icon' });
+  const tile = () => (s.kind === 'transfer' || !first ? catIcon(null, { iconName: s.kind === 'transfer' ? 'transfer' : 'cat-other', cls: 'fin-cat-icon fin-tx-icon' })
+    : catIcon(first, { cls: 'fin-cat-icon fin-tx-icon' }));
+  // A subscription's schedule shows its logo, as its charges do.
+  const domain = subscriptionOfSchedule(s) && logoDomain(s);
+  return domain ? siteLogo(domain, 'fin-tx-icon fin-tx-logo', tile) : tile();
 };
 export const scheduleAccounts = (s) => [accountName(s.accountId), s.kind === 'transfer' && accountName(s.toAccountId)].filter(Boolean).join(' → ');
 
@@ -340,7 +342,7 @@ export function scheduleSuggestions() {
 
 export function suggestionsCard() {
   const list = scheduleSuggestions();
-  if (list === undefined) return h('section', { class: 'fin-card' }, loader('Looking for payments that repeat…'));
+  if (list === undefined) return h('section', { class: 'fin-card fin-pad' }, skeleton('Looking for payments that repeat…', 'rows', 3));
   if (!list.length) return null;
   const hide = (x) => {
     state.settings.hiddenSuggestions = [...(state.settings.hiddenSuggestions ?? []), x.id];
@@ -402,8 +404,9 @@ export function subscriptionOfSchedule(s) {
   return subscriptionOf({ accountId: s.accountId, description: s.description, amount: -1 })
     ?? (s.subscription ? { scheduleId: s.id, description: s.description } : null);
 }
-// A "Subscription" chip, for a transaction that's a charge of one or a schedule that is one (`s`):
-// it opens the subscription's schedule, or a new one filled in from it when it has none yet.
+// A small subscription mark (an icon, its name for screen readers and on hover) after a transaction
+// that's a charge of one or a schedule that is one (`s`): it opens the subscription's schedule, or a
+// new one filled in from it when it has none yet.
 export function subscriptionChip(t, s = null) {
   const x = s ? subscriptionOfSchedule(s) : subscriptionOf(t);
   if (!x) return null;
@@ -411,9 +414,9 @@ export function subscriptionChip(t, s = null) {
   return h('button', {
     type: 'button', class: 'fin-chip fin-chip-inline fin-chip-link fin-chip-sub', 'aria-haspopup': 'dialog',
     'aria-label': `Subscription: ${x.scheduleId ? 'edit its schedule' : 'schedule it'} (${what})`,
-    title: x.scheduleId ? 'Edit the schedule' : 'Schedule it',
+    title: x.scheduleId ? 'Subscription: edit its schedule' : 'Subscription: schedule it',
     onclick: () => openSubscriptionSchedule(x),
-  }, icon('subscription'), 'Subscription');
+  }, icon('subscription'));
 }
 // Its schedule, to change it; one that isn't scheduled yet opens a new schedule filled in from it.
 export function openSubscriptionSchedule(x) {
@@ -496,7 +499,7 @@ export function subscriptionCalendar(active, { onOverview = false } = {}) {
 
 export function subscriptionsPanel() {
   const list = subscriptionsFound();
-  if (list === undefined) return h('section', { class: 'fin-card' }, loader('Looking for subscriptions…'));
+  if (list === undefined) return h('section', { class: 'fin-card fin-pad' }, skeleton('Looking for subscriptions…', 'calendar'));
   const active = list.filter((x) => x.status === 'active');
   const stopped = list.filter((x) => x.status === 'stopped');
   const monthly = active.reduce((sum, x) => sum + subEur(x, x.monthly), 0);
@@ -529,7 +532,7 @@ export function subscriptionsPanel() {
     h('section', { class: 'fin-card', 'aria-labelledby': 'subs-h' },
       h('div', { class: 'fin-card-head' }, h('h3', { id: 'subs-h', class: 'fin-label' }, 'Active ', h('span', { class: 'fin-count' }, String(active.length)))),
       active.length === 0
-        ? h('p', { class: 'fin-empty fin-pad' }, 'No subscriptions found. They show here once one has been charged three times for the same price.')
+        ? h('div', { class: 'fin-pad' }, emptyState('subscription', 'No subscriptions found', 'They show here once one has been charged three times for the same price, or when you mark a schedule as one.'))
         : h('div', { class: 'fin-scroll' }, h('table', { class: 'fin-table fin-subs fin-stack' },
           h('caption', { class: 'fin-sr' }, 'Active subscriptions, dearest first'),
           h('thead', {}, h('tr', {}, ['Subscription', 'Price', 'A month', 'Last charged', 'Next'].map((t, i) =>
@@ -588,7 +591,8 @@ export function schedulesTab() {
     suggestionsCard(),
     h('section', { class: 'fin-card' },
       list.length === 0
-        ? h('p', { class: 'fin-empty fin-pad' }, 'Nothing scheduled yet. Add one here, use Repeat when adding a single transaction, or import Buxfer’s reminders.csv.')
+        ? h('div', { class: 'fin-pad' }, emptyState('clock', 'Nothing scheduled yet', 'Rent, salary, bills: schedule them once and see them coming. Repeat, when adding a transaction, does it too.',
+          button('Schedule a transaction', () => openScheduleDialog(), 'primary', { 'data-key': 'sched-add-empty', 'aria-haspopup': 'dialog' })))
         : h('div', { class: 'fin-scroll' }, h('table', { class: 'fin-table fin-stack' },
           h('caption', { class: 'fin-sr' }, 'Scheduled transactions'),
           h('thead', {}, h('tr', {}, ['Next date', 'Description', 'Account', 'Amount', 'Repeats'].map((t, i) =>

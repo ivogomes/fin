@@ -14,8 +14,8 @@ import { ask } from './insights.js';
 import { pageLink } from './overview.js';
 import { ratesArg } from './transactions.js';
 import {
-  button, catIcon, catLabel, catOptions, category, dialog, field, h, hueOf, iconButton, input, loader, money, monthLabel,
-  progressRing, say, select, signed, infoNote,
+  button, category, catIcon, catLabel, catOptions, dialog, emptyState, field, h, hueOf, iconButton, infoNote, input,
+  loader, money, monthLabel, progressRing, say, select, signed,
 } from './ui.js';
 
 // The month shown ('YYYY-MM'), kept while the page is open.
@@ -58,8 +58,9 @@ export function renderBudgets() {
 
   if (!state.budgets.length) {
     return h('div', { class: 'fin-insights' }, nav,
-      h('section', { class: 'fin-card fin-pad' }, h('p', { class: 'fin-empty' },
-        'No envelopes yet. Add one for each category you spend on, like groceries, rent or eating out, and assign the money in your everyday accounts to them month by month until nothing is left to budget.')));
+      h('section', { class: 'fin-card fin-pad' }, emptyState('envelope', 'No envelopes yet',
+        'Give each category you spend on, like groceries, rent or eating out, an amount a month, and see what’s left as the month goes.',
+        button('Add an envelope', () => openBudgetDialog(null, month), 'primary', { 'data-key': 'budget-add-empty', 'aria-haspopup': 'dialog' }))));
   }
 
   // Envelopes started by this month, parents first, each family together.

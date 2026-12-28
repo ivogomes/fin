@@ -43,7 +43,7 @@ export async function buildBackup() {
   const readme = [
     `Fin backup, ${new Date().toLocaleString()}`,
     '',
-    'backup.json holds everything and restores it exactly: open Fin, Settings → Backup and restore → Restore.',
+    'backup.json holds everything and restores it exactly: open Fin, Settings → Backup and export → Restore.',
     'The .csv files are the same data to read in Excel, Numbers or Google Sheets.',
     'API keys aren’t included; add them again in Settings → Market data after a restore.',
     '',

@@ -6,9 +6,8 @@ import { persist } from './store.js';
 import { avatar, render, setView, state, undoable, view } from './app.js';
 import { accountLabel, accountName, pickableAccounts } from './transactions.js';
 import {
-  button, dialog, field, h, iconButton, input, money, readPref, say, select, shortDate, signed,
+  button, dialog, emptyState, field, h, iconButton, infoNote, input, money, readPref, say, select, shortDate, signed,
   tone, writePref,
-  infoNote,
 } from './ui.js';
 
 // ── IOUs ─────────────────────────────────────────────────────────────────────
@@ -115,7 +114,8 @@ export function renderIous() {
           h('span', { class: 'fin-switch-track', 'aria-hidden': 'true' }),
           `Show settled (${settledCount})`)),
       people.length === 0
-        ? h('p', { class: 'fin-empty fin-pad' }, 'No IOUs yet. Add one, or import Buxfer’s transactions, whose IOU column comes in here.')
+        ? h('div', { class: 'fin-pad' }, emptyState('people', 'No IOUs yet', 'Keep track of money lent, borrowed or shared with people. Buxfer’s IOU column comes in here too.',
+          button('Add an IOU', () => openIouDialog(), 'primary', { 'data-key': 'iou-add-empty', 'aria-haspopup': 'dialog' })))
         : shown.length === 0
           ? h('p', { class: 'fin-empty fin-pad' }, `Everyone is settled. Turn on “Show settled” to see the ${settledCount} ${settledCount === 1 ? 'person' : 'people'}.`)
           : h('ul', { class: 'fin-people' }, shown.map((p) => {

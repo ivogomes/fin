@@ -5,7 +5,7 @@ import { rpc } from './cloud.js';
 import { today } from './market.js';
 import {
   CURRENCIES, IOU_TYPES, categoriesOf, categoryResolver, convert, crossConvert, filterTransactions, newId, normalize,
-  ruleSuggestion, scaleSplits, searchCategories,
+  logoDomain, ruleSuggestion, scaleSplits, searchCategories,
   sortedCategories, splitsOf, toMinor,
 } from './model.js';
 import {
@@ -22,11 +22,11 @@ import { IMPORT_ACCEPT, readImportFile } from './imports.js';
 import { inEur, transactionsLoaded } from './insights.js';
 import { personName } from './ious.js';
 import { pageLink } from './overview.js';
-import { openScheduleDialog, subscriptionChip, upcomingItems, upcomingRows } from './schedules.js';
+import { openScheduleDialog, subscriptionChip, subscriptionOf, upcomingItems, upcomingRows } from './schedules.js';
 import {
-  button, byCatLabel, catIcon, catLabel, chipIcon, catOptions, category, field, h, hueOf, icon, iconButton, input, latestRate, setHueOrder,
-  flag, isPhone, loader, money, monthLabel, num, say, select, shortDate, signed, status, tone,
-  TX_TYPES, typeSwitch,
+  button, byCatLabel, category, catIcon, catLabel, catOptions, chipIcon, emptyState, field, flag, h, hueOf, icon,
+  iconButton, input, isPhone, latestRate, loader, money, monthLabel, num, say, select, setHueOrder, shortDate,
+  signed, siteLogo, status, tone, TX_TYPES, typeSwitch,
 } from './ui.js';
 
 // ── learning rules from manual categories ────────────────────────────────────
@@ -317,8 +317,14 @@ export function bulkBar(pageRows) {
       });
     },
   });
+  // What they add up to, in EUR (each at its own rate, else today's).
+  const total = picked.reduce((sum, t) => {
+    const cur = state.accounts.find((a) => a.id === t.accountId)?.currency ?? 'EUR';
+    return sum + (cur === 'EUR' ? t.amount : convert(t.amount, t.rate ?? latestRate(cur) ?? 1));
+  }, 0);
   return h('div', { class: 'fin-bulk', role: 'region', 'aria-label': 'Selected transactions' },
     h('strong', {}, `${picked.length} selected`),
+    picked.length > 1 && h('span', { class: `fin-bulk-total fin-num ${tone(total)}`, title: 'What the selected transactions add up to, in EUR' }, signed(total, 'EUR')),
     picked.length < pageRows.length && button(`Select all ${pageRows.length} on this page`, () => { pageRows.forEach((t) => selected.add(t.id)); render('bulk-clear'); }, 'secondary fin-btn-sm'),
     categorizable.length > 0 && setCat.el,
     categorizable.length > 0 && addCat.el,
@@ -662,7 +668,7 @@ export function transactionsSection(account) {
       : !ready && rows.length === 0
       ? loader('Loading transactions…')
       : rows.length === 0 && !hasUpcoming
-        ? h('p', { class: 'fin-empty fin-pad' }, filtered ? 'No transactions match these filters.' : 'No transactions yet.')
+        ? (filtered ? h('p', { class: 'fin-empty fin-pad' }, 'No transactions match these filters.') : h('div', { class: 'fin-pad' }, emptyState('list', 'No transactions yet', 'Add them by hand, or import a bank statement or a CSV file.')))
         : txTable(rows, {
           caption: `Transactions for ${account.name}, newest first, page ${txPage + 1} of ${pages}${hasUpcoming ? '. Upcoming ones come first and don’t count in the balance yet' : ''}`,
           showBalance: true, inEur: account.currency !== 'EUR', upcoming: hasUpcoming ? upcoming : null,
@@ -721,7 +727,7 @@ export function allAccountsSection({ filterScope = 'all' } = {}) {
       : (!ready || (!plannedReady && !filtered)) && rows.length === 0
       ? loader('Loading transactions…')
       : rows.length === 0 && !hasUpcoming
-        ? h('p', { class: 'fin-empty fin-pad' }, filtered ? 'No transactions match these filters.' : 'No transactions yet.')
+        ? (filtered ? h('p', { class: 'fin-empty fin-pad' }, 'No transactions match these filters.') : h('div', { class: 'fin-pad' }, emptyState('list', 'No transactions yet', 'Add them by hand, or import a bank statement or a CSV file.')))
         : txTable(rows, {
           caption: `Transactions in all accounts, newest first, page ${txPage + 1} of ${pages}${hasUpcoming ? '. Upcoming ones come first' : ''}`,
           showAccount: true, upcoming: hasUpcoming ? upcoming : null,
@@ -1001,13 +1007,17 @@ export function iouLabel(entries) {
 }
 
 // The tile at the start of a transaction's row: its (first) category's icon, or what it is when it
-// has none (a transfer, an IOU, uncategorised).
+// has none (a transfer, an IOU, uncategorised). A charge of a subscription with a website shows the
+// subscription's logo instead (the category's icon if the logo doesn't load).
 export function txIcon(t) {
   if (t.transferId) return catIcon(null, { iconName: 'transfer', cls: 'fin-cat-icon fin-tx-icon' });
   const ious = iousOf(t.id);
   if (ious.length && ious[0].kind !== 'shared_bill') return catIcon(null, { iconName: 'people', cls: 'fin-cat-icon fin-tx-icon' });
   const first = splitsOf(t)?.find((p) => p.categoryId)?.categoryId ?? categoriesOf(t)[0];
-  return catIcon(first && category(first) ? first : null, { iconName: first && category(first) ? null : 'cat-other', cls: 'fin-cat-icon fin-tx-icon' });
+  const tile = () => catIcon(first && category(first) ? first : null, { iconName: first && category(first) ? null : 'cat-other', cls: 'fin-cat-icon fin-tx-icon' });
+  const sub = subscriptionOf(t);
+  const domain = sub && logoDomain(sub);
+  return domain ? siteLogo(domain, 'fin-tx-icon fin-tx-logo', tile) : tile();
 }
 
 export function categoryCell(t) {
