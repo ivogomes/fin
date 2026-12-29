@@ -2575,7 +2575,10 @@ img.fin-subcal-mark { width: 26px; height: 26px; border-radius: 7px; object-fit:
 .fin-me-item--danger:hover { background: var(--f-danger-soft); }
 
 /* A subscription charge's row: its logo where the category's tile would be, the same size. */
-.fin-tx-logo { display: block; width: 32px; height: 32px; padding: 4px; border-radius: 10px; background: #fff; box-shadow: inset 0 0 0 1px var(--f-border); object-fit: contain; }
+.fin-tx-logo { display: block; width: 32px; height: 32px; padding: 4px; border-radius: 10px; background: var(--f-surface); box-shadow: inset 0 0 0 1px var(--f-border); object-fit: contain; }
+/* Dark mode: a soft tile like the category ones, not a white square. */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .fin-tx-logo { background: color-mix(in srgb, var(--f-text) 8%, transparent); box-shadow: none; } }
+:root[data-theme="dark"] .fin-tx-logo { background: color-mix(in srgb, var(--f-text) 8%, transparent); box-shadow: none; }
 /* An upcoming row's ⋯ menu button: small, like the row's other controls. */
 /* An upcoming row's actions: Enter, then a ⋯ that looks like the other rows' icon buttons (no box),
    so the row is no wider than the edit and delete icons of the rows below. When the column is
