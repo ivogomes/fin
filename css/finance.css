@@ -968,7 +968,7 @@ textarea.fin-input { resize: vertical; }
 :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="6"] { --chip-bg: #E3F3E8; --chip-ink: #1D6B3C; }
 :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="7"] { --chip-bg: #ECEFF1; --chip-ink: #44535D; }
 @media (prefers-color-scheme: dark) {
-  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-spend-seg, .fin-ring) { --chip-bg: rgb(91 191 181 / 0.16); --chip-ink: #8AD8CF; }
+  :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring) { --chip-bg: rgb(91 191 181 / 0.16); --chip-ink: #8AD8CF; }
   :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="1"] { --chip-bg: rgb(110 150 240 / 0.18); --chip-ink: #A9C2F7; }
   :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="2"] { --chip-bg: rgb(160 130 240 / 0.18); --chip-ink: #C7B5F6; }
   :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="3"] { --chip-bg: rgb(240 120 170 / 0.16); --chip-ink: #F2A9C9; }
@@ -978,7 +978,7 @@ textarea.fin-input { resize: vertical; }
   :where(:root:not([data-theme="light"])) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="7"] { --chip-bg: rgb(160 175 185 / 0.16); --chip-ink: #BAC6CD; }
   :where(:root:not([data-theme="light"])) .fin-tag--iou { background: rgb(230 190 80 / 0.16); color: #EBCB7C; }
 }
-:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar) { --chip-bg: rgb(91 191 181 / 0.16); --chip-ink: #8AD8CF; }
+:where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring) { --chip-bg: rgb(91 191 181 / 0.16); --chip-ink: #8AD8CF; }
 :where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="1"] { --chip-bg: rgb(110 150 240 / 0.18); --chip-ink: #A9C2F7; }
 :where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="2"] { --chip-bg: rgb(160 130 240 / 0.18); --chip-ink: #C7B5F6; }
 :where(:root[data-theme="dark"]) :is(.fin-cat-chip, .fin-cat-dot, .fin-person-avatar, .fin-subcal-tile, .fin-cat-icon, .fin-spend-seg, .fin-ring)[data-hue="3"] { --chip-bg: rgb(240 120 170 / 0.16); --chip-ink: #F2A9C9; }
@@ -2406,7 +2406,8 @@ label > .fin-flag { margin-right: 6px; }
 .fin-subcal-day.is-past:not(.fin-subcal-tile) { opacity: 0.6; }
 .fin-subcal-num { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .fin-subcal-day.is-today { box-shadow: inset 0 0 0 2px var(--f-text); color: var(--f-text); }
-.fin-subcal-tile { --chip-bg: #E2F0F1; --chip-ink: #0F5E6B; background: var(--chip-bg); color: var(--chip-ink); cursor: pointer; }
+:where(.fin-subcal-tile) { --chip-bg: #E2F0F1; --chip-ink: #0F5E6B; }
+.fin-subcal-tile { background: var(--chip-bg); color: var(--chip-ink); cursor: pointer; }
 .fin-subcal-tile .fin-subcal-num { position: absolute; top: 4px; left: 6px; font-size: 10px; font-weight: 700; }
 .fin-subcal-mark { font-size: 20px; font-weight: 800; line-height: 1; }
 img.fin-subcal-mark { width: 26px; height: 26px; border-radius: 7px; object-fit: contain; }
@@ -2438,8 +2439,9 @@ img.fin-subcal-mark { width: 26px; height: 26px; border-radius: 7px; object-fit:
 
 /* A category's icon on a tile in its colour (catIcon). Plain ones (transfers, IOUs, uncategorised)
    are grey. In a transaction row it sits at the start of the description, the text beside it. */
+/* The default (teal) colour sits in :where() so the dark-mode default above can override it. */
+:where(.fin-cat-icon) { --chip-bg: #E2F0F1; --chip-ink: #0F5E6B; }
 .fin-cat-icon {
-  --chip-bg: #E2F0F1; --chip-ink: #0F5E6B;
   display: inline-grid; place-items: center; flex: none;
   width: 32px; height: 32px; border-radius: 10px;
   background: var(--chip-bg); color: var(--chip-ink);
