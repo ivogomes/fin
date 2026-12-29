@@ -202,8 +202,6 @@ export const ICONS = {
   // Tabs and menus
   list: ['M9 6.5h11M9 12h11M9 17.5h11', 'M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01'],
   bars: ['M5 20V11M10 20V5M15 20v-6M20 20V8'],
-  // Balance ahead: the line so far, then dotted on into the future
-  ahead: ['M3 17l4.5-4.5 3.5 2.5 4.5-5', 'M18 8h.01M20.5 5.5h.01', 'M3 20.5h18'],
   'in-out': ['M7 20V5', 'M3.5 8.5 7 5l3.5 3.5', 'M17 4v15', 'M13.5 15.5 17 19l3.5-3.5'],
   envelope: ['M3.5 6h17v12h-17Z', 'M3.5 6.5 12 13l8.5-6.5'],
   // Net worth: everything stacked up

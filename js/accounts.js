@@ -12,15 +12,14 @@ import {
   CARD_NETWORKS, accountValue, byName, cardMark, ensureRate, limitUse, refreshRates, render,
   selectAccount, setView, state, totalsOf, undoable, usageBar, view,
 } from './app.js';
-import { holdingsGain, holdingsSection, timeChart } from './holdings.js';
+import { holdingsGain, holdingsSection } from './holdings.js';
 import { accountSinceYesterday, ask, balanceTrend, insightsPanel, investmentInsights, runMap, transactionsLoaded } from './insights.js';
 import { FORECAST_DAYS, daysFromToday, openScheduleDialog } from './schedules.js';
 import { loanInsights, nextPaymentCard, openAdvanceDialog, openChangeDialog } from './loans.js';
 import { accountName, fetchTransactions, transactionsSection } from './transactions.js';
 import { accountImport } from './imports.js';
 import {
-  button, countUp, dialog, field, flag, fullDate, h, icon, input, latestRate, menuButton, money, monthLabel, num,
-  readPref, say, select, shortDate, signed, siteLogo, tone, writePref,
+  button, countUp, dialog, field, flag, fullDate, h, icon, input, latestRate, menuButton, money, monthLabel, num, say, select, shortDate, signed, siteLogo, tone,
 } from './ui.js';
 
 // ── account dialog ───────────────────────────────────────────────────────────
@@ -607,59 +606,10 @@ export function renderAccount(account) {
           h('dd', { class: `fin-num ${tone(next)}` }, signed(next, account.currency)));
       })()),
     accountTabs(account),
-    accountTab(account) === 'ahead' ? balanceAhead(account)
-      : accountTab(account) === 'insights'
-        ? (account.type === 'investment' ? investmentInsights([account]) : account.type === 'loan' ? loanInsights(account)
-          : insightsPanel(new Set([account.id]), { spendingOnly: account.type === 'credit', balanceOf: account }))
-        : [accountImport(account), account.type === 'investment' && holdingsSection(account), transactionsSection(account)]);
-}
-
-// The balance ahead, months out: what's scheduled (loan payments included), transactions dated
-// ahead, and card payments (the next of each card, as later statements aren't known yet), with the
-// lowest point, and the account's "Warn below" as a line to compare with.
-const AHEAD = [[3, 'Next 3 months'], [6, 'Next 6 months'], [12, 'Next 12 months']];
-let aheadMonths = readPref('finance:ahead', 6);
-function balanceAhead(account) {
-  const cur = account.currency;
-  const now = today();
-  const until = addInterval(now, { every: aheadMonths, unit: 'month' }, Number(now.slice(8, 10)));
-  const days = Math.round((Date.parse(until) - Date.parse(now)) / 864e5);
-  const items = upcomingEffects(account, days).sort((a, b) => a.date.localeCompare(b.date));
-  const start = accountValue(account);
-  const points = [{ date: now, v: start }];
-  for (const it of items) {
-    if (points.at(-1).date === it.date) points.at(-1).v += it.amount;
-    else points.push({ date: it.date, v: points.at(-1).v + it.amount });
-  }
-  if (points.at(-1).date < until) points.push({ date: until, v: points.at(-1).v });
-  const { lowest } = balanceDip(start, items, -Infinity);
-  const end = points.at(-1).v;
-  // Laid out like Insights: the period, then the figures, then the chart in its own card.
-  const period = select(AHEAD.map(([m, label]) => [String(m), label]), String(aheadMonths), { 'data-key': 'ahead-period' });
-  period.addEventListener('change', () => { aheadMonths = Number(period.value); writePref('finance:ahead', aheadMonths); render('ahead-period'); });
-  return h('div', { class: 'fin-insights' },
-    h('div', { class: 'fin-period' },
-      field('Period', period),
-      h('p', { class: 'fin-period-range' }, `${shortDate(now)} – ${shortDate(until)}`)),
-    items.length === 0
-      ? h('section', { class: 'fin-card fin-pad' }, h('p', { class: 'fin-empty' }, 'Nothing scheduled or dated ahead for this account, so its balance stays as it is.'))
-      : [
-        h('dl', { class: 'fin-stats' },
-          h('div', { class: 'fin-stat-key' }, h('dt', {}, `On ${fullDate(until)}`),
-            h('dd', { class: `fin-num ${tone(end)}` }, signed(end, cur)),
-            h('p', { class: 'fin-stat-note' }, `${signed(end - start, cur)} from today`)),
-          h('div', { class: lowest.balance < 0 ? 'fin-stat-key is-neg' : account.lowBalance != null && lowest.balance < account.lowBalance ? 'fin-stat-key is-low' : '' },
-            h('dt', {}, 'Lowest'), h('dd', { class: `fin-num ${tone(lowest.balance)}` }, signed(lowest.balance, cur)),
-            h('p', { class: 'fin-stat-note' }, lowest.date ? `on ${fullDate(lowest.date)}` : 'today')),
-          h('div', {}, h('dt', {}, 'Coming in'), h('dd', { class: 'fin-num fin-pos' }, money(items.filter((it) => it.amount > 0).reduce((sum, it) => sum + it.amount, 0), cur)),
-            h('p', { class: 'fin-stat-note' }, 'scheduled or dated ahead')),
-          h('div', {}, h('dt', {}, 'Going out'), h('dd', { class: 'fin-num fin-neg' }, money(-items.filter((it) => it.amount < 0).reduce((sum, it) => sum + it.amount, 0), cur)),
-            h('p', { class: 'fin-stat-note' }, 'card payments: the next statement only'))),
-        h('section', { class: 'fin-card fin-pad' }, timeChart(points, {
-          id: `ahead-${account.id}`, title: 'Balance ahead', unit: cur, format: (v) => money(v, cur), wide: true,
-          ref: account.lowBalance != null ? points.map((p) => ({ date: p.date, v: account.lowBalance })) : null, refLabel: 'Warn below',
-        })),
-      ]);
+    accountTab(account) === 'insights'
+      ? (account.type === 'investment' ? investmentInsights([account]) : account.type === 'loan' ? loanInsights(account)
+        : insightsPanel(new Set([account.id]), { spendingOnly: account.type === 'credit', balanceOf: account }))
+      : [accountImport(account), account.type === 'investment' && holdingsSection(account), transactionsSection(account)]);
 }
 
 export function statementCard(card) {
@@ -705,16 +655,14 @@ export function interestCard(account, value) {
 }
 
 // Transactions or Insights for the selected account.
-// Accounts whose balance is worth looking ahead at (not cards, loans or investments).
-const hasAhead = (account) => !['credit', 'loan', 'investment'].includes(account.type);
-const TAB_LABELS = { transactions: 'Transactions', insights: 'Insights', ahead: 'Balance ahead' };
-const TAB_ICONS = { transactions: 'list', insights: 'bars', ahead: 'ahead' };
-export const accountTab = (account) => (view.tab === 'insights' || (view.tab === 'ahead' && hasAhead(account)) ? view.tab : 'transactions');
+const TAB_LABELS = { transactions: 'Transactions', insights: 'Insights' };
+const TAB_ICONS = { transactions: 'list', insights: 'bars' };
+export const accountTab = (account) => (view.tab === 'insights' ? 'insights' : 'transactions');
 export function accountTabs(account) {
   const tab = accountTab(account);
   const pick = (t) => { setView({ ...view, tab: t }); render(`tab-${t}`); };
   return h('div', { class: 'fin-tabs', role: 'group', 'aria-label': 'Account view' },
-    ['transactions', 'insights', hasAhead(account) && 'ahead'].filter(Boolean).map((t) => h('button', {
+    ['transactions', 'insights'].map((t) => h('button', {
       type: 'button', class: 'fin-tab', 'aria-pressed': String(tab === t), 'data-key': `tab-${t}`, onclick: () => pick(t),
     }, icon(TAB_ICONS[t]), TAB_LABELS[t])));
 }
