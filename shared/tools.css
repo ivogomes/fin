@@ -28,17 +28,26 @@
 
 .tools-card--next .tools-card-icon { color: var(--text-muted); }
 
+/* a tool shared as source only (Fin: it needs a database of your own): the card isn't a link, so it
+   has no hover; only its source link is. */
+.tools-card--source:hover {
+  --mark-ground: var(--surface);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
 /* every card in a row is as tall as the tallest */
 .tools-list > li { display: flex; }
 
 .tools-card {
+  position: relative;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   gap: 20px;
   padding: 24px;
   background: var(--surface);
-  border: 1px solid var(--rule);
+  border: 1px solid var(--card-border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
   text-decoration: none;
@@ -53,13 +62,30 @@
 .tools-card:hover {
   --mark-ground: var(--cream-2);
   background: var(--cream-2);
-  border-color: var(--rule-strong);
+  box-shadow: var(--shadow-hover);
 }
 
-.tools-card:focus-visible {
+/* The tool's name is the card's link, stretched over the whole card so all of it opens the tool;
+   the source link sits above it. The focus ring is drawn around the card. */
+.tools-card-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.tools-card-link:hover { color: inherit; }
+
+.tools-card-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-lg);
+}
+
+.tools-card-link:focus-visible { outline: none; }
+
+.tools-card-link:focus-visible::after {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
-  border-radius: var(--radius-lg);
 }
 
 .tools-card-icon {
@@ -70,14 +96,48 @@
 }
 
 .tools-card-body {
+  flex: 1 1 auto;
   min-width: 0;
 }
 
+/* Its code on GitHub: a small link at the bottom of the card, above the card's own link. */
+.tools-card-source {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.tools-card-source:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tools-card-source:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: var(--radius-sm);
+}
+
+.tools-card-gh {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+  flex-shrink: 0;
+}
+
 .tools-card-title {
-  font-family: var(--font-serif);
-  font-size: 22px;
-  font-weight: 400;
-  letter-spacing: -0.01em;
+  font-family: var(--font-sans);
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
   margin: 0 0 6px;
   color: var(--ink);
 }
@@ -111,7 +171,7 @@
    Fin uses these directly; the other tools map the site tokens onto them in src/tools-look.css. A
    picked theme (data-theme on <html>, Fin only) is answered as well as the system's. */
 :root {
-  --f-bg: #F3F5F4;
+  --f-bg: #F0F3F2;
   --f-surface: #FFFFFF;
   --f-surface-2: #F7F9F8;
   --f-hover: #F0F4F3;
@@ -127,9 +187,13 @@
   --f-neg: #C0392B;
   --f-danger-soft: #FBEBE9; --f-warn-soft: #FBF3E2;
   --f-warn: #B7791F;
-  --f-radius: 12px;
+  --f-radius: 16px;
   --f-radius-sm: 8px;
-  --f-shadow: 0 1px 2px rgb(16 24 20 / 0.05), 0 2px 8px rgb(16 24 20 / 0.04);
+  /* Softer cards: a soft, wide shadow instead of a border in light mode; dark surfaces barely cast
+     one, so there cards keep a quiet border (--f-card-border). */
+  --f-shadow: 0 1px 2px rgb(16 24 20 / 0.04), 0 6px 20px rgb(16 24 20 / 0.06);
+  --f-shadow-hover: 0 2px 4px rgb(16 24 20 / 0.05), 0 10px 28px rgb(16 24 20 / 0.09);
+  --f-card-border: transparent;
   --f-shadow-lg: 0 16px 48px rgb(16 24 20 / 0.2);
   --f-ring: 0 0 0 3px rgb(31 122 140 / 0.25);
   --f-hero: linear-gradient(135deg, #1F7A8C 0%, #155A68 100%);
@@ -137,9 +201,13 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --f-bg: #0E1312; --f-surface: #161C1B; --f-surface-2: #1B2321; --f-hover: #1F2826; --f-border: #26302E; --f-border-strong: #384542; --f-text: #E6EEEB; --f-muted: #9AA8A3; --f-accent: #5BBFB5; --f-accent-strong: #7FD2C9; --f-accent-soft: rgb(91 191 181 / 0.14); --f-accent-ink: #0E1312; --f-pos: #4CC594; --f-neg: #F0897C; --f-danger-soft: rgb(240 137 124 / 0.12); --f-warn-soft: rgb(227 176 90 / 0.14); --f-warn: #E3B05A; --f-shadow: 0 1px 2px rgb(0 0 0 / 0.3); --f-shadow-lg: 0 16px 48px rgb(0 0 0 / 0.5); --f-ring: 0 0 0 3px rgb(91 191 181 / 0.3); --f-hero: linear-gradient(135deg, #1D4B48 0%, #163634 100%); --f-hero-ink: #E6F3F1; }
+  :root:not([data-theme="light"]) { --f-bg: #0E1312; --f-surface: #161C1B; --f-surface-2: #1B2321; --f-hover: #1F2826; --f-border: #26302E; --f-border-strong: #384542; --f-text: #E6EEEB; --f-muted: #9AA8A3; --f-accent: #5BBFB5; --f-accent-strong: #7FD2C9; --f-accent-soft: rgb(91 191 181 / 0.14); --f-accent-ink: #0E1312; --f-pos: #4CC594; --f-neg: #F0897C; --f-danger-soft: rgb(240 137 124 / 0.12); --f-warn-soft: rgb(227 176 90 / 0.14); --f-warn: #E3B05A; --f-shadow: 0 1px 2px rgb(0 0 0 / 0.3); --f-shadow-lg: 0 16px 48px rgb(0 0 0 / 0.5); --f-ring: 0 0 0 3px rgb(91 191 181 / 0.3); --f-hero: linear-gradient(135deg, #1D4B48 0%, #163634 100%); --f-hero-ink: #E6F3F1; --f-card-border: var(--f-border); --f-shadow-hover: 0 2px 4px rgb(0 0 0 / 0.35), 0 10px 28px rgb(0 0 0 / 0.35); }
 }
-:root[data-theme="dark"] { --f-bg: #0E1312; --f-surface: #161C1B; --f-surface-2: #1B2321; --f-hover: #1F2826; --f-border: #26302E; --f-border-strong: #384542; --f-text: #E6EEEB; --f-muted: #9AA8A3; --f-accent: #5BBFB5; --f-accent-strong: #7FD2C9; --f-accent-soft: rgb(91 191 181 / 0.14); --f-accent-ink: #0E1312; --f-pos: #4CC594; --f-neg: #F0897C; --f-danger-soft: rgb(240 137 124 / 0.12); --f-warn-soft: rgb(227 176 90 / 0.14); --f-warn: #E3B05A; --f-shadow: 0 1px 2px rgb(0 0 0 / 0.3); --f-shadow-lg: 0 16px 48px rgb(0 0 0 / 0.5); --f-ring: 0 0 0 3px rgb(91 191 181 / 0.3); --f-hero: linear-gradient(135deg, #1D4B48 0%, #163634 100%); --f-hero-ink: #E6F3F1; }
+:root[data-theme="dark"] { --f-bg: #0E1312; --f-surface: #161C1B; --f-surface-2: #1B2321; --f-hover: #1F2826; --f-border: #26302E; --f-border-strong: #384542; --f-text: #E6EEEB; --f-muted: #9AA8A3; --f-accent: #5BBFB5; --f-accent-strong: #7FD2C9; --f-accent-soft: rgb(91 191 181 / 0.14); --f-accent-ink: #0E1312; --f-pos: #4CC594; --f-neg: #F0897C; --f-danger-soft: rgb(240 137 124 / 0.12); --f-warn-soft: rgb(227 176 90 / 0.14); --f-warn: #E3B05A; --f-shadow: 0 1px 2px rgb(0 0 0 / 0.3); --f-shadow-lg: 0 16px 48px rgb(0 0 0 / 0.5); --f-ring: 0 0 0 3px rgb(91 191 181 / 0.3); --f-hero: linear-gradient(135deg, #1D4B48 0%, #163634 100%); --f-hero-ink: #E6F3F1; --f-card-border: var(--f-border); --f-shadow-hover: 0 2px 4px rgb(0 0 0 / 0.35), 0 10px 28px rgb(0 0 0 / 0.35); }
+
+/* Headings the code moves focus to (screen titles), so screen readers start there: no ring, as they
+   can't be tabbed to. */
+[tabindex="-1"]:focus { outline: none; }
 
 /* ── Secondary toolbar: the row under a tool header ─── */
 .tool-toolbar {

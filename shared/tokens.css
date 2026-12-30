@@ -1,6 +1,6 @@
 /* Copied from ivogomes.com (src/tokens.css) so this tool runs on its own. Fin's look is shared by every
    tool: change it in the site's src/ first, then copy it into each tool's shared/ folder. */
-/* Warm grey neutrals — shared across all three directions */
+/* The tools' look (Fin's --f-* palette in src/tools.css): cool neutral page, white surfaces, teal accent */
 :root {
   --font-sans: 'Geist', system-ui, sans-serif; /* shared with the tools (Fin's typeface) */
   --font-serif: Georgia, serif;
@@ -8,9 +8,9 @@
 
   --radius: 2px; /* the website's flat elements: rules, hero art */
   --radius-sm: 8px; /* controls: buttons, inputs, as in the tools */
-  --radius-lg: 12px; /* cards, tiles, screenshots, images */
+  --radius-lg: 16px; /* cards, tiles, screenshots, images (Fin's softer cards) */
 
-  --hero-ink: #FFF8E8;
+  --hero-ink: #FFFFFF;
   --hero-teal: #5BBFB5; /* the home hero */
   --hero-teal-ink: #16181C;
   --button-teal: #1F7A8C; /* primary buttons, resting */
@@ -23,42 +23,46 @@
   --z-above: 2;
   --z-hero: 3;
   --z-modal: 1000;
-  --cream: #EEECE9; /* light warm grey */
-  --cream-2: #E2E0DC;
-  --paper: #FAF9F7;
-  --ink: #1C1B19;
-  --ink-soft: #292826;
-  --text: #1C1B19;
-  --text-muted: #5A5753;
-  --text-quiet: #5E5B57;
-  --rule: #1C1B1920;
-  --rule-strong: #1C1B1950;
-  --accent: #C8361A; /* vivid vermillion */
+  --cream: #F0F3F2; /* page (--f-bg) */
+  --cream-2: #F0F4F3; /* raised or hovered (--f-hover) */
+  --paper: #FFFFFF; /* surfaces (--f-surface) */
+  --ink: #15201C;
+  --ink-soft: #15201C;
+  --text: #15201C;
+  --text-muted: #5F6C67;
+  --text-quiet: #5F6C67;
+  --rule: #E3E8E6;
+  --rule-strong: #CBD4D1;
+  --accent: #1F7A8C; /* teal, as in the tools */
   --bg: var(--cream);
   --surface: var(--paper);
-  --shadow: 0 1px 0 #1C1B1910;
-  --shadow-card: 0 1px 2px rgb(28 27 25 / 0.05), 0 2px 8px rgb(28 27 25 / 0.04); /* Fin's soft card shadow, warm */
+  --shadow: 0 1px 0 rgb(16 24 20 / 0.06);
+  --shadow-card: 0 1px 2px rgb(16 24 20 / 0.04), 0 6px 20px rgb(16 24 20 / 0.06); /* Fin's soft, wide card shadow */
+  --shadow-hover: 0 2px 4px rgb(16 24 20 / 0.05), 0 10px 28px rgb(16 24 20 / 0.09); /* a card lifted on hover */
+  --card-border: transparent; /* light cards have the shadow instead of a border */
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-  --cream: #1A1814;
-  --cream-2: #221F1A;
-  --paper: #14110D;
-  --ink: #F3EDE1;
-  --ink-soft: #E6DFCF;
-  --text: #EDE6D6;
-  --text-muted: #9A9081;
-  --text-quiet: #8A8070;
-  --rule: #EDE6D620;
-  --rule-strong: #EDE6D650;
-  --accent: #F2825A;
+  --cream: #0E1312;
+  --cream-2: #1F2826;
+  --paper: #161C1B;
+  --ink: #E6EEEB;
+  --ink-soft: #E6EEEB;
+  --text: #E6EEEB;
+  --text-muted: #9AA8A3;
+  --text-quiet: #9AA8A3;
+  --rule: #26302E;
+  --rule-strong: #384542;
+  --accent: #5BBFB5;
   --tool-header-bg: #1B3836;
   --tool-header-ink: #E4F1EF;
   --bg: var(--cream);
   --surface: var(--paper);
   --shadow: 0 1px 0 #00000030;
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-hover: 0 2px 4px rgb(0 0 0 / 0.35), 0 10px 28px rgb(0 0 0 / 0.35);
+  --card-border: var(--rule); /* dark surfaces barely cast a shadow: a quiet border instead */
   }
 }
 
