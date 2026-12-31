@@ -765,6 +765,7 @@ textarea.fin-input { resize: vertical; }
 }
 @media (prefers-reduced-motion: reduce) {
   .fin-sea-wave-1, .fin-sea-wave-2, .fin-sea-wave-3, .fin-far { animation: none; }
+  .fin-bubbles { display: none; }
   .fin-cruise { animation: none; transform: translate(760px, 2px); }
 }
 @media (max-width: 40rem) {
@@ -1261,14 +1262,50 @@ a.fin-break-link:focus-visible { outline: none; box-shadow: var(--f-ring); borde
 .fin-loader { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 24px 20px; color: var(--f-muted); font-size: 13px; }
 .fin-bobbing { width: 28px; height: 20px; flex: none; overflow: hidden; }
 .fin-shape { fill: var(--f-fin); }
-.fin-wave { fill: var(--f-wave); }
-.fin-wave-back { opacity: 0.4; animation: fin-roll 1.6s linear infinite reverse; }
-.fin-wave-front { animation: fin-roll 1s linear infinite; }
-.fin-wave-small { animation-name: fin-roll-small; }
+/* The loaders' sea: heaps of money (coins, a disc and a rim; notes), rolling like the waves did. */
+.fin-coin { fill: var(--f-wave); stroke: var(--f-fin); stroke-width: 0.6; stroke-opacity: 0.35; }
+.fin-coin-rim { fill: none; stroke: var(--f-fin); stroke-width: 0.7; opacity: 0.45; }
+.fin-coins-back { opacity: 0.4; animation: fin-roll 4.8s linear infinite reverse; }
+.fin-coins-front { animation: fin-roll 3s linear infinite; }
+.fin-coins-small { animation-name: fin-roll-small; animation-duration: 1s; }
+/* A currency symbol stamped on some coins, in the rim's colour. */
+.fin-coin-mark { fill: var(--f-fin); fill-opacity: 0.7; font-family: var(--font-sans); font-weight: 700; }
+.fin-coins-small .fin-coin { stroke-width: 0.3; }
+.fin-coins-small .fin-coin-rim { stroke-width: 0.35; }
+.fin-coin-ground { fill: var(--f-wave); }
+/* A bank note: paler than the coins, so it stands out among them; a border and a seal in the middle. */
+.fin-note { fill: color-mix(in srgb, var(--f-wave) 55%, var(--f-surface)); stroke: var(--f-fin); stroke-opacity: 0.5; stroke-width: 0.5; }
+.fin-note-line { fill: none; stroke: var(--f-fin); stroke-opacity: 0.35; stroke-width: 0.4; }
+.fin-note-seal { fill: var(--f-wave); stroke: var(--f-fin); stroke-opacity: 0.4; stroke-width: 0.4; }
+/* The sign-in sea is drawn ten times larger: thicker rims, so they read the same. */
+.fin-sea .fin-coin { stroke-width: 1.4; }
+.fin-sea .fin-coin-rim { stroke-width: 1.6; }
+.fin-sea .fin-note { stroke-width: 1.2; }
+.fin-sea :is(.fin-note-line, .fin-note-seal) { stroke-width: 1; }
+/* Coins bubbling up out of the sea: each rises, drifting a little, spins on its edge and fades out. */
+.fin-bubble { --rise: -28px; --drift: 3px; opacity: 0; animation: fin-bubble 2.6s ease-out infinite; }
+.fin-sea .fin-bubble { --rise: -80px; --drift: 8px; animation-duration: 3.6s; }
+.fin-bubble-2 { --drift: -3px; animation-delay: -0.7s; animation-duration: 3s; }
+.fin-bubble-3 { animation-delay: -1.6s; }
+.fin-bubble-4 { --drift: -2px; animation-delay: -2.2s; animation-duration: 2.8s; }
+.fin-sea .fin-bubble-2 { --drift: -8px; animation-duration: 4.2s; }
+.fin-sea .fin-bubble-3 { animation-delay: -2s; }
+.fin-sea .fin-bubble-4 { --drift: -6px; animation-delay: -3s; animation-duration: 3.9s; }
+.fin-bubble-spin { transform-box: fill-box; transform-origin: center; animation: fin-coin-spin 0.9s ease-in-out infinite; }
+.fin-bubble-2 .fin-bubble-spin { animation-duration: 1.1s; }
+.fin-bubble-4 .fin-bubble-spin { animation-duration: 0.8s; }
+@keyframes fin-bubble {
+  0% { opacity: 0; transform: translate(0, 0); }
+  15% { opacity: 1; }
+  50% { transform: translate(var(--drift), calc(var(--rise) * 0.55)); }
+  75% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(0, var(--rise)); }
+}
+@keyframes fin-coin-spin { 50% { transform: scaleX(0.2); } }
 /* The fin rises at the left, glides across, then dives at the right; the water hides it below. */
 .fin-swim { animation: fin-swim 3.2s ease-in-out infinite; }
 .fin-bob { animation: fin-bob 1.2s ease-in-out infinite; }
-@keyframes fin-roll { to { transform: translateX(-20px); } }
+@keyframes fin-roll { to { transform: translateX(-60px); } } /* six coins, so the symbols on them line up again */
 @keyframes fin-roll-small { to { transform: translateX(-8px); } }
 @keyframes fin-swim {
   0% { transform: translate(-10px, 30px) rotate(-8deg); }
@@ -1282,7 +1319,8 @@ a.fin-break-link:focus-visible { outline: none; box-shadow: var(--f-ring); borde
   50% { transform: translateY(-2px) rotate(3deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fin-wave-back, .fin-wave-front, .fin-bob { animation: none; }
+  .fin-coins-back, .fin-coins-front, .fin-bob { animation: none; }
+  .fin-bubbles { display: none; }
   .fin-swim { animation: none; transform: translate(68px, 0); }
 }
 
@@ -2430,6 +2468,10 @@ img.fin-subcal-mark { width: 26px; height: 26px; border-radius: 7px; object-fit:
 .fin-subcal-tile.is-past { opacity: 0.75; }
 .fin-subcal-tile:hover { filter: brightness(0.96); }
 .fin-subcal-tile:focus-visible { outline: 2px solid var(--f-accent); outline-offset: 2px; }
+/* Before it turns over (ui.js flipOver): a subscription day looks like any other, just its number. */
+.fin-subcal-tile.is-unflipped { background: color-mix(in srgb, var(--f-muted) 8%, transparent); color: var(--f-muted); }
+.fin-subcal-tile.is-unflipped > :not(.fin-subcal-num) { visibility: hidden; }
+.fin-subcal-tile.is-unflipped .fin-subcal-num { position: static; font-size: 13px; font-weight: 600; }
 @media (max-width: 480px) {
   .fin-subcal-grid { --gap: 4px; }
   .fin-subcal-mark { font-size: 16px; }

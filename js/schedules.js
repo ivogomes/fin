@@ -442,7 +442,7 @@ export function subscriptionLogo(x, cls = 'fin-sub-logo') {
 
 // A month of subscription charges as a calendar: each day with a charge is a tile in the colour of
 // the subscription's category, with its logo or initial (the dearest one's, and how many more); it
-// opens that subscription's schedule. Today is outlined. Starts on this month; ‹ › move a month.
+// opens that subscription's schedule, and turns over from a plain day when it first appears. Today is outlined. Starts on this month; ‹ › move a month.
 let calMonth = null;
 // `onOverview`: in the Overview's slot beside Coming up, it says what it is and links to Plan.
 export function subscriptionCalendar(active, { onOverview = false } = {}) {
@@ -477,6 +477,7 @@ export function subscriptionCalendar(active, { onOverview = false } = {}) {
     const what = subs.map((x) => `${x.description}, ${money(x.amount, subCurrency(x))}`).join('; ');
     cells.push(h('button', {
       type: 'button', class: `${cls} fin-subcal-tile`, 'data-hue': hueOf(categoriesOf(top)[0]), 'data-key': `subcal-${iso}`,
+      'data-anim': `flip:subcal-${iso}`, // turns over from a plain day the first time it's shown (ui.js)
       title: subs.map((x) => `${x.description} · ${money(x.amount, subCurrency(x))}`).join('\n'),
       'aria-label': `${longDay(iso)}: ${what}. ${top.scheduleId ? 'Edit' : 'Schedule'} ${top.description}`,
       'aria-haspopup': 'dialog', onclick: () => openSubscriptionSchedule(top),

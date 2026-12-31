@@ -28,7 +28,7 @@ import {
 } from './transactions.js';
 import {
   FIN_SHAPE, button, field, fitLayout, h, hideAmounts, icon, input, isPhone, latestRate, main, money,
-  pageLoader, readPref, say, setHideAmountsValue, setHueOrder, side, svgEl, tone, wavePath,
+  pageLoader, readPref, say, setHideAmountsValue, setHueOrder, side, svgEl, tone, coinBubbles, moneySea,
   writePref, countUp, animateIn,
 
 } from './ui.js';
@@ -744,8 +744,9 @@ export function screen(title, ...body) {
     seaScene()));
 }
 
-// The sea along the bottom of those screens (decoration): three rolling waves, two small fins far
-// off on the back one, and a big one cruising across on the middle one. Still when motion is reduced.
+// The sea along the bottom of those screens (decoration): three rolling seas of money (coins and
+// notes), two small fins far off in the back one, a big one cruising through the middle one, coins
+// bubbling up. Still when motion is reduced.
 export function seaScene() {
   const W = 1200;
   const fin = (x, scale, cls) => svgEl('g', { transform: `translate(${x} 0)` },
@@ -753,10 +754,12 @@ export function seaScene() {
   return svgEl('svg', { class: 'fin-sea', viewBox: `0 0 ${W} 200`, preserveAspectRatio: 'xMidYMax slice', 'aria-hidden': 'true' },
     svgEl('g', { class: 'fin-sea-back' },
       svgEl('g', { transform: 'translate(0 70)' }, fin(260, 0.9, 'fin-far fin-far-1'), fin(880, 0.7, 'fin-far fin-far-2')),
-      svgEl('path', { d: wavePath(-240, W + 240, 92, 120, 8, 200), class: 'fin-wave fin-sea-wave fin-sea-wave-1' })),
+      moneySea({ x0: -240, x1: W + 240, surface: 93, amp: 3, size: 11, roll: 120, bottom: 200, seed: 11, cls: 'fin-sea-wave fin-sea-wave-1' })),
     svgEl('g', { transform: 'translate(0 76)' }, svgEl('g', { class: 'fin-cruise' }, svgEl('path', { d: FIN_SHAPE, class: 'fin-shape', transform: 'scale(2.6)' }))),
-    svgEl('path', { d: wavePath(-240, W + 240, 136, 160, 10, 200), class: 'fin-wave fin-sea-wave fin-sea-wave-2' }),
-    svgEl('path', { d: wavePath(-240, W + 240, 168, 200, 7, 200), class: 'fin-wave fin-sea-wave fin-sea-wave-3' }));
+    coinBubbles([[150, 132, 10], [430, 134, 8.5], [720, 131, 11], [1010, 133, 9]]),
+    // Each sea rolls by its `roll` (fin-roll-sea…), so the loop doesn't jump.
+    moneySea({ x0: -240, x1: W + 240, surface: 138, amp: 4, size: 15, roll: 160, bottom: 200, seed: 23, cls: 'fin-sea-wave fin-sea-wave-2' }),
+    moneySea({ x0: -240, x1: W + 240, surface: 174, amp: 4, size: 19, roll: 200, bottom: 200, seed: 37, cls: 'fin-sea-wave fin-sea-wave-3' }));
 }
 
 export function renderSetupNeeded() {

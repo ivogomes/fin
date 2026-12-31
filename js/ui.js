@@ -442,7 +442,8 @@ export function sparkline(values, { height = 56, cls = 'fin-spark', anim = null 
 // ── Motion ──────────────────────────────────────────────────────────────────────────────────
 // Things move once, when they first appear on a page: the page fades up when you open it, and
 // elements marked data-anim do their entrance the first time they're drawn on it ("n:" figures
-// count up, "ring:" rings fill, "bar:" bars grow, "wipe:" charts draw left to right). The page is
+// count up, "ring:" rings fill, "bar:" bars grow, "wipe:" charts draw left to right, "flip:"
+// subscription days turn over from a plain day to their tile, one after another). The page is
 // redrawn on every change, so what's been seen is remembered (by its key) until you move to another
 // page: typing an amount doesn't replay anything, and a card that loads later still gets its turn.
 // Nothing moves when the system asks for reduced motion, or with amounts hidden (for figures).
@@ -457,6 +458,7 @@ export function animateIn(roots, pageKey) {
   if (fresh) { animPage = pageKey; animSeen = new Set([...animSeen].filter((k) => k.includes(':side-'))); }
   if (calm()) return;
   const [main] = roots;
+  let flips = 0;
   if (fresh && main?.animate) main.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: EASE });
   for (const root of roots) {
     for (const el of root?.querySelectorAll?.('[data-anim]') ?? []) {
@@ -470,8 +472,22 @@ export function animateIn(roots, pageKey) {
       else if (kind === 'rings') sweepRings(el);
       else if (kind === 'bar') el.animate?.([{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: 650, easing: EASE });
       else if (kind === 'wipe') el.animate?.([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 800, easing: EASE });
+      else if (kind === 'flip') flipOver(el, Math.min(flips++ * 45, 700));
     }
   }
+}
+// A subscription day in the calendar turns over: it starts as a plain day (just its number), turns
+// edge-on, and comes round the other side as its tile (the logo, in its category's colour).
+function flipOver(el, delay) {
+  if (!el.animate) return;
+  el.classList.add('is-unflipped');
+  const half = el.animate([{ transform: 'perspective(400px) rotateY(0deg)' }, { transform: 'perspective(400px) rotateY(90deg)' }],
+    { duration: 200, delay, easing: 'ease-in' });
+  half.onfinish = () => {
+    el.classList.remove('is-unflipped');
+    el.animate([{ transform: 'perspective(400px) rotateY(-90deg)' }, { transform: 'perspective(400px) rotateY(0deg)' }], { duration: 320, easing: EASE });
+  };
+  half.oncancel = () => el.classList.remove('is-unflipped');
 }
 function countFrom0(el) {
   const end = Number(el.dataset.count);
@@ -509,18 +525,93 @@ function fillRing(el) {
   a.onfinish = () => { arc.style.strokeDasharray = ''; };
   el.querySelectorAll('.fin-ring-mark, .fin-goal-ring-ahead').forEach((m) => m.animate?.([{ opacity: 0 }, { opacity: 0 }, { opacity: 1 }], { duration: 900 }));
 }
-// A wave from x0 to x1 with its top at `y`, crests `period` wide and `height` high, filled down to `bottom`.
-export function wavePath(x0, x1, y, period, height, bottom) {
-  let d = `M${x0} ${y}`;
-  for (let x = x0, up = true; x < x1; x += period / 2, up = !up) d += `q${period / 4} ${up ? -height : height} ${period / 2} 0`;
-  return `${d}V${bottom}H${x0}Z`;
+// Money for the loaders' sea (the fin swims through your money). A coin: a disc with a rim inside
+// it and, if `mark` is given, a currency symbol (money €, $, £ and crypto ₿ bitcoin, Ξ ether).
+const MONEY_MARKS = ['€', '$', '£', '₿', 'Ξ'];
+const moneyMark = (x, y, size, mark) =>
+  svgEl('text', { x, y, dy: '0.36em', 'font-size': size, 'text-anchor': 'middle', class: 'fin-coin-mark' }, mark);
+export function coin(x, y, r, mark = '') {
+  return svgEl('g', {},
+    svgEl('circle', { cx: x, cy: y, r, class: 'fin-coin' }),
+    svgEl('circle', { cx: x, cy: y, r: r * 0.62, class: 'fin-coin-rim' }),
+    ...(mark ? [moneyMark(x, y, r, mark)] : []));
+}
+// A bank note `w` wide (half as tall), centred on x, y and turned `rot` degrees: a border inside its
+// edge and a round seal in the middle, with a symbol on it if `mark` is given.
+export function note(x, y, w, rot = 0, mark = '') {
+  const ht = w / 2;
+  return svgEl('g', { transform: `translate(${x} ${y}) rotate(${rot})` },
+    svgEl('rect', { x: -w / 2, y: -ht / 2, width: w, height: ht, rx: ht * 0.12, class: 'fin-note' }),
+    svgEl('rect', { x: -w / 2 + ht * 0.14, y: -ht / 2 + ht * 0.14, width: w - ht * 0.28, height: ht * 0.72, rx: ht * 0.06, class: 'fin-note-line' }),
+    svgEl('circle', { cx: 0, cy: 0, r: ht * 0.27, class: 'fin-note-seal' }),
+    ...(mark ? [moneyMark(0, 0, ht * 0.42, mark)] : []));
+}
+// A straight row of coins from x0 to x1, `step` apart (the small loader's sea, too small for a pile).
+export function coinRow(x0, x1, y, step, r) {
+  const g = svgEl('g', {});
+  for (let x = x0; x <= x1; x += step) g.append(coin(x, y, r));
+  return g;
+}
+// The same "random" numbers every time for a given seed (mulberry32), so a sea looks the same on
+// every visit and each repeat of its tile matches the others.
+function seeded(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+// A sea of money from x0 to x1: a heap of coins of mixed sizes, with notes lying among them, piled
+// along a surface that swells `amp` above and below `surface` once every `roll`, on solid ground down
+// to `bottom` (so what swims behind it stays hidden). `size` is a typical coin's radius. The heap is
+// one tile `roll` wide, repeated: the sea's animation moves it by `roll`, so the loop doesn't jump.
+// `marks` puts symbols on some of the coins and notes.
+export function moneySea({ x0, x1, surface, amp, size, roll, bottom, seed, cls, marks = true }) {
+  const rand = seeded(seed);
+  const surf = (x) => surface + amp * Math.sin((2 * Math.PI * x) / roll);
+  const pick = () => (marks && rand() < 0.4 ? MONEY_MARKS[Math.floor(rand() * MONEY_MARKS.length)] : '');
+  const items = [];
+  const add = (x, y, noteShare) => {
+    if (rand() < noteShare) items.push({ kind: 'note', x, y, w: size * (2.4 + rand() * 0.6), rot: (rand() - 0.5) * 50, mark: pick() });
+    else items.push({ kind: 'coin', x, y, r: size * (0.6 + rand() * 0.45), mark: pick() });
+  };
+  // Along the top, close together and jostled up and down; then a few further in, under them.
+  const crust = Math.round(roll / (size * 1.2));
+  for (let i = 0; i < crust; i++) {
+    const x = ((i + rand() * 0.8) * roll) / crust;
+    add(x, surf(x) + (rand() - 0.4) * size * 0.8, 0.2);
+  }
+  for (let i = 0, deep = Math.round(crust * 0.6); i < deep; i++) {
+    const x = rand() * roll;
+    const y = surf(x) + size * (1 + rand() * 2.4);
+    if (y < bottom - size * 0.4) add(x, y, 0.35);
+  }
+  items.sort((a, b) => a.y - b.y); // the lower on screen, the nearer: drawn last, on top
+  const draw = (it) => (it.kind === 'note' ? note(it.x, it.y, it.w, it.rot, it.mark) : coin(it.x, it.y, it.r, it.mark));
+  let d = '';
+  for (let x = x0 - size; x <= x1 + size; x += 4) d += `${d ? 'L' : 'M'}${x} ${(surf(x) + size * 0.35).toFixed(2)}`;
+  const g = svgEl('g', { class: cls }, svgEl('path', { d: `${d}V${bottom}H${x0 - size}Z`, class: 'fin-coin-ground' }));
+  for (let k = Math.floor((x0 - size * 3) / roll); k * roll <= x1; k++) {
+    g.append(svgEl('g', { transform: `translate(${k * roll} 0)` }, ...items.map(draw)));
+  }
+  return g;
+}
+// Coins bubbling up out of the sea, spinning as they rise and fading out: `at` lists [x, y, r].
+// Each carries a currency symbol in turn: money (€, $, £) and crypto (₿ bitcoin, Ξ ether).
+const BUBBLE_MARKS = ['€', '₿', '$', 'Ξ', '£'];
+export function coinBubbles(at) {
+  return svgEl('g', { class: 'fin-bubbles' }, ...at.map(([x, y, r], i) =>
+    svgEl('g', { class: `fin-bubble fin-bubble-${i + 1}` },
+      svgEl('g', { class: 'fin-bubble-spin' }, coin(x, y, r, BUBBLE_MARKS[i % BUBBLE_MARKS.length])))));
 }
 // The logo's fin, 24 wide and 26 tall, facing right: the tip leans back to the left, so it swims
 // forward as the animations move it rightwards (the logo's own faces the other way; it stays still).
 export const FIN_SHAPE = 'M24 26Q17 5 0 0Q7 9 4 26Z';
 
-// Opening a page: a fin circling across the middle of the screen (gliding along, diving at the
-// edge, surfacing on the other side), with a joke under the message that changes every few seconds.
+// Opening a page: a fin circling through a sea of money across the middle of the screen (gliding
+// along, diving at the edge, surfacing on the other side), with a joke under the message that changes every few seconds.
 export const QUIPS = [
   'Something’s circling your spending…', 'Testing the waters…', 'Swimming through your transactions…',
   'Fin-ding your money…', 'Smelling a bargain…', 'Diving into the details…', 'Making a splash…', 'Circling the numbers…',
@@ -529,11 +620,12 @@ export function circlingFin() {
   const clipId = `fin-water-${newId().slice(0, 6)}`;
   return svgEl('svg', { viewBox: '0 0 160 64', class: 'fin-circling', 'aria-hidden': 'true' },
     svgEl('defs', {}, svgEl('clipPath', { id: clipId }, svgEl('rect', { x: 0, y: 0, width: 160, height: 46 }))),
-    svgEl('path', { d: wavePath(-40, 200, 44, 20, 3, 64), class: 'fin-wave fin-wave-back' }),
+    moneySea({ x0: -60, x1: 220, surface: 43, amp: 1.2, size: 3.6, roll: 60, bottom: 64, seed: 7, cls: 'fin-coins fin-coins-back', marks: false }),
     svgEl('g', { 'clip-path': `url(#${clipId})` },
       svgEl('g', { transform: 'translate(0 20)' },
         svgEl('g', { class: 'fin-swim' }, svgEl('path', { d: FIN_SHAPE, class: 'fin-shape' })))),
-    svgEl('path', { d: wavePath(-40, 200, 46, 20, 3, 64), class: 'fin-wave fin-wave-front' }));
+    coinBubbles([[34, 44, 3.6], [66, 45, 3], [100, 44, 3.8], [130, 45, 3.2]]),
+    moneySea({ x0: -60, x1: 220, surface: 49, amp: 1.5, size: 4.6, roll: 60, bottom: 64, seed: 3, cls: 'fin-coins fin-coins-front' }));
 }
 export function pageLoader(text) {
   let i = Math.floor(Math.random() * QUIPS.length);
@@ -548,11 +640,12 @@ export function pageLoader(text) {
   return box;
 }
 
-// Inside a page (a table, a chart): a small fin bobbing on a rolling wave beside the message.
+// Inside a page (a table, a chart): a small fin bobbing in rolling coins beside the message.
 export function loader(text) {
   const svg = svgEl('svg', { viewBox: '0 0 28 20', class: 'fin-bobbing', 'aria-hidden': 'true' },
     svgEl('g', { transform: 'translate(8 2) scale(0.5)' }, svgEl('g', { class: 'fin-bob' }, svgEl('path', { d: FIN_SHAPE, class: 'fin-shape' }))),
-    svgEl('path', { d: wavePath(-8, 40, 14, 8, 1.6, 20), class: 'fin-wave fin-wave-front fin-wave-small' }));
+    svgEl('g', { class: 'fin-coins fin-coins-front fin-coins-small' },
+      coinRow(-8, 40, 15, 4, 2), coinRow(-6, 42, 18.5, 4, 2), coinRow(-8, 40, 22, 4, 2)));
   return h('div', { class: 'fin-loader', role: 'status' }, svg, h('span', {}, text));
 }
 
